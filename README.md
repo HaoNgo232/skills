@@ -30,6 +30,10 @@ Verifies claims, news, and statements against primary sources with a structured 
 ### [capcut-ai-editor](./capcut-ai-editor/SKILL.md)
 Automates full video editing workflows for CapCut / JianYing: raw footage rough-cut, silence removal, retake detection, subtitles, zoom motion, sound design, and direct draft generation.
 
+### [hao-voice](./hao-voice/SKILL.md)
+Rewrites text into Hao's authentic, direct, and pragmatic human voice without AI buzzwords.
+
+
 ---
 
 ## License
