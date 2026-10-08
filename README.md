@@ -33,6 +33,9 @@ Automates full video editing workflows for CapCut / JianYing: raw footage rough-
 ### [hao-voice](./hao-voice/SKILL.md)
 Rewrites text into Hao's authentic, direct, and pragmatic human voice without AI buzzwords.
 
+### [saas-kinetic-video](./saas-kinetic-video/SKILL.md)
+Author, animate, and produce high-converting SaaS product explainer videos in the modern kinetic motion style (Zelios / Supahub aesthetic) locked to music beats.
+
 
 ---
 
