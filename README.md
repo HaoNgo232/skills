@@ -36,6 +36,9 @@ Rewrites text into Hao's authentic, direct, and pragmatic human voice without AI
 ### [saas-kinetic-video](./saas-kinetic-video/SKILL.md)
 Author, animate, and produce high-converting SaaS product explainer videos in the modern kinetic motion style (Zelios / Supahub aesthetic) locked to music beats.
 
+### [read-documents](./read-documents/SKILL.md)
+Reads bulky or non-plain-text files (PDF, Word, PowerPoint, Excel, EPUB, images, audio, ZIP) by converting them to Markdown with Microsoft MarkItDown before reading.
+
 
 ---
 
