@@ -1,0 +1,8 @@
+# Environment & Secrets
+.env
+.env.*
+.env.local
+!.env.example
+
+# Node / Dependencies
+node_modules/
