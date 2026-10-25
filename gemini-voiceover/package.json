@@ -1,0 +1,13 @@
+{
+  "name": "gemini-voiceover",
+  "version": "1.0.0",
+  "description": "Standalone & HyperFrames Gemini TTS with Groq word timestamps",
+  "type": "module",
+  "bin": {
+    "gemini-voiceover": "./scripts/tts-gemini-groq.mjs"
+  },
+  "scripts": {
+    "start": "node ./scripts/tts-gemini-groq.mjs"
+  },
+  "license": "MIT"
+}

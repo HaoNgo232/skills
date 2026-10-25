@@ -18,6 +18,9 @@ Dispatches coding tasks to external AI coding agent CLIs (such as Cline CLI, Ope
 ### [fact-check](./fact-check/SKILL.md)
 Verifies claims, news, and statements against primary sources with a structured evidence workflow.
 
+### [gemini-voiceover](./gemini-voiceover/SKILL.md)
+Generates Vietnamese or multilingual voiceover using Google Gemini TTS with Groq Whisper word-level timestamps, running standalone or in HyperFrames projects.
+
 ### [hao-voice](./hao-voice/SKILL.md)
 Rewrites text into Hao's authentic, direct, and pragmatic human voice without AI buzzwords.
 
