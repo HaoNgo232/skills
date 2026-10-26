@@ -26,16 +26,17 @@ function parseArgs() {
   return options;
 }
 
-export async function searchWikimedia(query, limit = 6) {
+export async function searchWikimedia(query, limit = 6, minWidth = 0, minHeight = 0) {
   const endpoint = new URL('https://commons.wikimedia.org/w/api.php');
   endpoint.search = new URLSearchParams({
     action: 'query',
     generator: 'search',
     gsrsearch: `${query} filetype:bitmap`,
     gsrnamespace: '6', // File namespace
-    gsrlimit: String(limit),
+    gsrlimit: String(Math.max(limit * 2, 8)),
     prop: 'imageinfo',
     iiprop: 'url|size|mime',
+    iiurlwidth: '600', // Generate thumbnail preview url
     format: 'json',
   }).toString();
 
@@ -54,27 +55,30 @@ export async function searchWikimedia(query, limit = 6) {
     .filter((p) => {
       const info = p.imageinfo?.[0];
       if (!info?.url) return false;
-      // Filter out 3D model texture maps, normal maps, or stl renders
-      const titleLower = p.title.toLowerCase();
-      if (
-        titleLower.includes('-normals') ||
-        titleLower.includes('-occlusion') ||
-        titleLower.includes('-diffuse') ||
-        titleLower.includes('texture') ||
-        titleLower.endsWith('.stl')
-      ) {
-        return false;
-      }
+      // Native MIME validation: must be an image
+      if (info.mime && !info.mime.startsWith('image/')) return false;
+
+      const w = info.width || 0;
+      const h = info.height || 0;
+      if (minWidth > 0 && w > 0 && w < minWidth) return false;
+      if (minHeight > 0 && h > 0 && h < minHeight) return false;
+
       return true;
     })
-    .map((p) => ({
-      title: p.title,
-      url: p.imageinfo[0].url,
-      width: p.imageinfo[0].width,
-      height: p.imageinfo[0].height,
-      sizeBytes: p.imageinfo[0].size,
-      mime: p.imageinfo[0].mime,
-    }));
+    .slice(0, limit)
+    .map((p) => {
+      const info = p.imageinfo[0];
+      return {
+        title: p.title,
+        url: info.url,
+        previewUrl: info.thumburl || info.url,
+        width: info.width,
+        height: info.height,
+        sizeBytes: info.size,
+        mime: info.mime,
+        attribution: `Image from Wikimedia Commons: ${p.title}`,
+      };
+    });
 
   return results;
 }
@@ -119,46 +123,67 @@ function resolveDest(opts, url = '') {
 
 async function main() {
   const opts = parseArgs();
+  const minWidth = Number(opts['min-width']) || 0;
+  const minHeight = Number(opts['min-height']) || 0;
+  const limit = opts.limit ? Number(opts.limit) : 6;
+  const isPreview = Boolean(opts.preview);
 
   if (opts.search) {
     console.log(`[HistoricalAsset] Searching Wikimedia Commons for: "${opts.search}"...`);
-    const results = await searchWikimedia(opts.search, opts.limit ? Number(opts.limit) : 6);
+    const results = await searchWikimedia(opts.search, limit, minWidth, minHeight);
     if (results.length === 0) {
       console.log('No suitable bitmap image files found.');
       return;
     }
     console.log(`Found ${results.length} candidate image(s):`);
-    results.forEach((r, idx) => {
-      console.log(`  [${idx + 1}] ${r.title} (${r.width}x${r.height}, ${(r.sizeBytes / 1024).toFixed(0)} KB)`);
-      console.log(`      URL: ${r.url}`);
-    });
+    console.log(JSON.stringify(results, null, 2));
   } else if (opts.download) {
     const destPath = resolveDest(opts, opts.download);
     console.log(`[HistoricalAsset] Downloading: ${opts.download} -> ${destPath}`);
     await downloadImage(opts.download, destPath);
+    console.log(JSON.stringify({
+      status: 'ready',
+      type: 'historical',
+      path: destPath,
+      attribution: `Image from Wikimedia Commons: ${path.basename(opts.download)}`,
+    }, null, 2));
   } else if (opts.auto) {
-    console.log(`[HistoricalAsset] Auto-searching & downloading best image for: "${opts.auto}"...`);
-    const results = await searchWikimedia(opts.auto, 4);
+    console.log(`[HistoricalAsset] Auto-searching best match for: "${opts.auto}"...`);
+    const results = await searchWikimedia(opts.auto, 4, minWidth, minHeight);
     if (results.length === 0) {
       throw new Error(`No image found for query: "${opts.auto}"`);
     }
-    // Pick the highest resolution
+    // Highest resolution
     results.sort((a, b) => b.width * b.height - a.width * a.height);
     const best = results[0];
-    const destPath = resolveDest(opts, best.url);
-    console.log(`Selected best match: ${best.title} (${best.width}x${best.height})`);
-    await downloadImage(best.url, destPath);
+    const targetUrl = (isPreview && best.previewUrl) ? best.previewUrl : best.url;
+    const destPath = resolveDest(opts, targetUrl);
+
+    console.log(`Selected match: ${best.title} (${best.width}x${best.height})`);
+    console.log(isPreview ? `Downloading visual preview (~30KB)...` : `Downloading full image...`);
+    await downloadImage(targetUrl, destPath);
+
+    console.log(JSON.stringify({
+      status: 'ready',
+      type: isPreview ? 'preview' : 'historical',
+      path: destPath,
+      title: best.title,
+      attribution: best.attribution,
+    }, null, 2));
   } else {
     console.log(`Usage:
-  node scripts/search-historical-assets.mjs --search "<query>" [--limit 5]
-  node scripts/search-historical-assets.mjs --auto "<query>" --dest "<dest-path>"
+  node scripts/search-historical-assets.mjs --search "<query>" [--limit 5] [--min-width 1000]
+  node scripts/search-historical-assets.mjs --auto "<query>" --dest "<dest-path>" [--preview]
   node scripts/search-historical-assets.mjs --download "<url>" --dest "<dest-path>"
 
 Options:
   --search <query>    List historical photos from Wikimedia Commons
-  --auto <query>      Find the highest-resolution match and download immediately
-  --download <url>    Download a specific Wikimedia image URL or File: name
-  --dest <path>       Destination file path (supports relative or absolute)
+  --auto <query>      Find top candidate and download
+  --preview           Download lightweight thumbnail (~30KB) for visual inspection
+  --download <url>    Download a specific Wikimedia image URL
+  --min-width <px>    Minimum width filter
+  --min-height <px>   Minimum height filter
+  --dest <path>       Destination file path
   --slug <slug>       Video project slug (saves into public/<slug>/real_images/)
   --name <name>       File base name
 `);

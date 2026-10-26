@@ -19,6 +19,7 @@ import {
   parseWikimediaResponse,
   parsePexelsVideoResponse,
   parsePixabayVideoResponse,
+  filterAssetsByResolution,
   selectBestAsset,
 } from './lib/stock-assets.mjs';
 import { loadEnv } from './lib/env.mjs';
@@ -36,10 +37,13 @@ const UNSPLASH_KEY = process.env.UNSPLASH_ACCESS_KEY || '';
 /**
  * Fetch photos from Pexels API
  */
-async function fetchPexelsPhotos(query, limit = 5) {
+async function fetchPexelsPhotos(query, orientation = 'all', limit = 5) {
   if (!PEXELS_KEY) return [];
   try {
-    const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${limit}`;
+    let url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${limit}`;
+    if (orientation !== 'all') {
+      url += `&orientation=${orientation}`;
+    }
     const res = await fetch(url, { headers: { Authorization: PEXELS_KEY } });
     if (!res.ok) return [];
     const data = await res.json();
@@ -53,16 +57,28 @@ async function fetchPexelsPhotos(query, limit = 5) {
 /**
  * Fetch photos from Unsplash API
  */
-async function fetchUnsplashPhotos(query, limit = 5) {
+async function fetchUnsplashPhotos(query, orientation = 'all', limit = 5) {
   if (!UNSPLASH_KEY) return [];
   try {
-    const url = `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=${limit}`;
+    let url = `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=${limit}`;
+    if (orientation === 'portrait') {
+      url += `&orientation=portrait`;
+    } else if (orientation === 'landscape') {
+      url += `&orientation=landscape`;
+    }
     const res = await fetch(url, {
       headers: {
         Authorization: `Client-ID ${UNSPLASH_KEY}`,
       },
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      if (res.status === 401) {
+        console.warn(`[StockAssets] Unsplash API: 401 Unauthorized (Access key is invalid or expired)`);
+      } else {
+        console.warn(`[StockAssets] Unsplash API error: HTTP ${res.status} ${res.statusText}`);
+      }
+      return [];
+    }
     const data = await res.json();
     return parseUnsplashPhotoResponse(data);
   } catch (err) {
@@ -72,13 +88,14 @@ async function fetchUnsplashPhotos(query, limit = 5) {
 }
 
 /**
- * Fetch photos / illustrations from Pixabay API
+ * Fetch photos / illustrations from Pixabay API with native server-side image_type constraint
  */
-async function fetchPixabayPhotos(query, limit = 5) {
+async function fetchPixabayPhotos(query, photoOnly = false, limit = 5) {
   if (!PIXABAY_KEY) return [];
   try {
     const safeLimit = Math.max(3, Math.min(200, limit));
-    const url = `https://pixabay.com/api/?key=${PIXABAY_KEY}&q=${encodeURIComponent(query)}&image_type=all&per_page=${safeLimit}`;
+    const imageType = photoOnly ? 'photo' : 'all';
+    const url = `https://pixabay.com/api/?key=${PIXABAY_KEY}&q=${encodeURIComponent(query)}&image_type=${imageType}&per_page=${safeLimit}`;
     const res = await fetch(url);
     if (!res.ok) return [];
     const data = await res.json();
@@ -117,7 +134,7 @@ async function fetchWikimediaPhotos(query, limit = 5) {
 }
 
 /**
- * Fetch videos from Pexels API
+ * Fetch videos from Pexels API with native server-side orientation
  */
 async function fetchPexelsVideos(query, orientation = 'portrait', limit = 5) {
   if (!PEXELS_KEY) return [];
@@ -139,9 +156,13 @@ async function fetchPexelsVideos(query, orientation = 'portrait', limit = 5) {
 async function fetchPixabayVideos(query, limit = 5) {
   if (!PIXABAY_KEY) return [];
   try {
-    const url = `https://pixabay.com/api/videos/?key=${PIXABAY_KEY}&q=${encodeURIComponent(query)}&per_page=${limit * 2}`;
+    const safeLimit = Math.max(3, Math.min(200, limit * 2));
+    const url = `https://pixabay.com/api/videos/?key=${PIXABAY_KEY}&q=${encodeURIComponent(query)}&per_page=${safeLimit}`;
     const res = await fetch(url);
-    if (!res.ok) return [];
+    if (!res.ok) {
+      console.warn(`[StockAssets] Pixabay video search error: HTTP ${res.status} ${res.statusText}`);
+      return [];
+    }
     const data = await res.json();
     return parsePixabayVideoResponse(data);
   } catch (err) {
@@ -169,18 +190,6 @@ async function downloadFile(url, destPath) {
 }
 
 /**
- * Check if command exists in PATH
- */
-function hasCommand(cmd) {
-  try {
-    execFileSync(cmd, ['-version'], { stdio: 'pipe' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Process downloaded photo: generate 120px blur thumbnail
  */
 function processPhoto(photoPath, blurPath) {
@@ -190,7 +199,7 @@ function processPhoto(photoPath, blurPath) {
     try {
       execFileSync('convert', [photoPath, '-resize', '120x', blurPath], { stdio: 'pipe' });
     } catch (err) {
-      console.warn(`[StockAssets] Notice: Could not generate blur thumbnail (ffmpeg/convert not available): ${err.message}`);
+      console.warn(`[StockAssets] Notice: Could not generate blur thumbnail: ${err.message}`);
     }
   }
 }
@@ -294,7 +303,7 @@ async function main() {
       console.log(`[StockAssets] Downloading photo directly from ${opts.downloadUrl} to ${dest.filePath}...`);
       await downloadFile(opts.downloadUrl, dest.filePath);
 
-      if (!opts.noBlur) {
+      if (!opts.noBlur && !opts.preview) {
         console.log(`[StockAssets] Generating 120px blur thumbnail to ${blurPath}...`);
         processPhoto(dest.filePath, blurPath);
       }
@@ -304,7 +313,7 @@ async function main() {
         status: 'ready',
         type: 'photo',
         path: dest.filePath,
-        blurPath: !opts.noBlur ? blurPath : null,
+        blurPath: !opts.noBlur && !opts.preview ? blurPath : null,
         attribution: opts.attribution || `Photo from ${opts.provider || 'stock'}`,
         provider: opts.provider || 'direct',
       }, null, 2));
@@ -340,37 +349,40 @@ async function main() {
     console.log(`Usage:
   node scripts/search-stock-assets.mjs --type <photo|video> --query "<keywords>" [options]
 
-Options:
-  --dest <path>         Exact output file path or directory (standalone anywhere)
-  --slug <slug>         Remotion/video slug directory (saves into public/<slug>/ or <slug>/)
-  --name <name>         Base name for saved files (e.g. hero-bg)
+Core Options:
+  --dest <path>         Exact output file path or directory
+  --slug <slug>         Remotion slug directory (saves into public/<slug>/ or <slug>/)
+  --name <name>         Output file base name (without extension)
+  --preview             Download lightweight thumbnail (~30KB) for fast agent vision inspection
+  --photo-only          Exclude illustrations/vectors at the API level (Pixabay)
+  --min-width <px>      Filter out candidates narrower than threshold
+  --min-height <px>     Filter out candidates shorter than threshold
   --duration <sec>      Trim duration for video in seconds (default: 5)
   --provider <name>     pexels | unsplash | pixabay | wikimedia | auto (default: auto)
-  --orientation <dir>   portrait | landscape | all (default: portrait for video, all for photo)
+  --orientation <dir>   portrait | landscape | all
   --limit <num>         Number of candidates to fetch (default: 5)
-  --no-blur             Skip generating blur thumbnail for photos
+  --no-blur             Skip generating blur thumbnail
   --id <asset-id>       Select specific candidate by provider ID
   --download-url <url>  Direct download from known URL
-  --env <path>          Path to explicit .env file
 `);
     process.exit(1);
   }
 
   console.log(`[StockAssets] Searching for ${opts.type}s with query: "${opts.query}" (provider: ${opts.provider})`);
 
-  const candidates = [];
+  let candidates = [];
 
   if (opts.type === 'photo') {
     if (opts.provider === 'pexels' || opts.provider === 'auto') {
-      const pexelsPhotos = await fetchPexelsPhotos(opts.query, opts.limit);
+      const pexelsPhotos = await fetchPexelsPhotos(opts.query, opts.orientation, opts.limit);
       candidates.push(...pexelsPhotos);
     }
     if (opts.provider === 'unsplash' || opts.provider === 'auto') {
-      const unsplashPhotos = await fetchUnsplashPhotos(opts.query, opts.limit);
+      const unsplashPhotos = await fetchUnsplashPhotos(opts.query, opts.orientation, opts.limit);
       candidates.push(...unsplashPhotos);
     }
     if (opts.provider === 'pixabay' || opts.provider === 'auto') {
-      const pixabayPhotos = await fetchPixabayPhotos(opts.query, opts.limit);
+      const pixabayPhotos = await fetchPixabayPhotos(opts.query, opts.photoOnly, opts.limit);
       candidates.push(...pixabayPhotos);
     }
     if (opts.provider === 'wikimedia' || (opts.provider === 'auto' && candidates.length === 0)) {
@@ -392,43 +404,55 @@ Options:
   if (candidates.length === 0) {
     console.warn(`[StockAssets] No ${opts.type}s found matching query: "${opts.query}".`);
     if (!PEXELS_KEY && !PIXABAY_KEY && !UNSPLASH_KEY) {
-      console.warn(`[StockAssets] Note: No API keys found (PEXELS_API_KEY, PIXABAY_API_KEY, UNSPLASH_ACCESS_KEY). For commercial stock media, configure them in ~/.agents/.env`);
+      console.warn(`[StockAssets] Note: Commercial API keys not set. Configure ~/.agents/.env for full stock access.`);
     }
     return;
   }
 
-  const selected = selectBestAsset(candidates, opts.provider, opts.id);
+  // Filter candidates mathematically by resolution if requested
+  if (opts.minWidth > 0 || opts.minHeight > 0) {
+    candidates = filterAssetsByResolution(candidates, opts.minWidth, opts.minHeight);
+  }
+
+  const selected = selectBestAsset(candidates, opts.provider, opts.id, opts.minWidth, opts.minHeight);
   console.log(`[StockAssets] Found ${candidates.length} candidate(s). Selected match from ${selected.provider}: ${selected.downloadUrl}`);
 
   // If destination is requested (--dest, or --slug & --name, or --name)
   const shouldDownload = Boolean(opts.dest || (opts.slug && opts.name) || (opts.outDir && opts.name));
 
   if (shouldDownload) {
-    if (opts.type === 'photo') {
-      const extMatch = selected.downloadUrl.match(/\.(png|jpg|jpeg|webp)/i);
+    // If agent requested preview mode, download the lightweight previewUrl (~30KB) instead of the full multi-megabyte file
+    const targetDownloadUrl = (opts.preview && selected.previewUrl) ? selected.previewUrl : selected.downloadUrl;
+
+    if (opts.type === 'photo' || opts.preview) {
+      const extMatch = targetDownloadUrl.match(/\.(png|jpg|jpeg|webp)/i);
       const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
       const dest = resolveDestination(opts, ext, false);
       const blurPath = path.join(dest.dirPath, `${dest.baseName}_blur.jpg`);
 
-      console.log(`[StockAssets] Downloading photo to ${dest.filePath}...`);
-      await downloadFile(selected.downloadUrl, dest.filePath);
+      const logMsg = opts.preview
+        ? `[StockAssets] Downloading lightweight visual preview (~30KB) to ${dest.filePath}...`
+        : `[StockAssets] Downloading full photo to ${dest.filePath}...`;
+      console.log(logMsg);
+      await downloadFile(targetDownloadUrl, dest.filePath);
 
-      if (!opts.noBlur) {
+      if (!opts.noBlur && !opts.preview) {
         console.log(`[StockAssets] Generating 120px blur thumbnail to ${blurPath}...`);
         processPhoto(dest.filePath, blurPath);
       }
 
-      console.log(`[StockAssets] Photo successfully prepared:`);
+      console.log(`[StockAssets] ${opts.preview ? 'Preview' : 'Photo'} successfully prepared:`);
       console.log(JSON.stringify({
         status: 'ready',
-        type: 'photo',
+        type: opts.preview ? 'preview' : 'photo',
         path: dest.filePath,
-        blurPath: !opts.noBlur ? blurPath : null,
+        blurPath: (!opts.noBlur && !opts.preview) ? blurPath : null,
         attribution: selected.attribution,
         provider: selected.provider,
+        id: selected.id,
       }, null, 2));
     } else {
-      // Video
+      // Full Video Download & FFmpeg Processing
       const dest = resolveDestination(opts, 'mp4', true);
       const rawTempPath = path.join(dest.dirPath, `temp_${Date.now()}.mp4`);
 
@@ -449,10 +473,11 @@ Options:
         path: dest.filePath,
         attribution: selected.attribution,
         provider: selected.provider,
+        id: selected.id,
       }, null, 2));
     }
   } else {
-    // Just display candidate metadata
+    // Just display candidate metadata list for agent inspection
     console.log(JSON.stringify(candidates, null, 2));
   }
 }

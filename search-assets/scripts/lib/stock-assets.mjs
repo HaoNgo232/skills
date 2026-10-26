@@ -41,6 +41,14 @@ export function parseAssetCliArgs(args) {
         options.env = val;
       } else if (key === 'no-blur') {
         options.noBlur = true;
+      } else if (key === 'preview') {
+        options.preview = true;
+      } else if (key === 'photo-only') {
+        options.photoOnly = true;
+      } else if (key === 'min-width') {
+        options.minWidth = Number(val) || 0;
+      } else if (key === 'min-height') {
+        options.minHeight = Number(val) || 0;
       }
     }
   }
@@ -61,6 +69,10 @@ export function parseAssetCliArgs(args) {
     attribution: options.attribution,
     env: options.env,
     noBlur: Boolean(options.noBlur),
+    preview: Boolean(options.preview),
+    photoOnly: Boolean(options.photoOnly),
+    minWidth: Number(options.minWidth) || 0,
+    minHeight: Number(options.minHeight) || 0,
   };
 }
 
@@ -103,7 +115,7 @@ export function parsePixabayPhotoResponse(data) {
         type: 'photo',
         id: h.id,
         downloadUrl,
-        previewUrl: h.previewURL,
+        previewUrl: h.webformatURL || h.previewURL,
         title: h.tags,
         width: h.imageWidth,
         height: h.imageHeight,
@@ -125,7 +137,10 @@ export function parseWikimediaResponse(data) {
     const info = page.imageinfo?.[0];
     if (!info) continue;
 
-    const downloadUrl = info.thumburl || info.url;
+    // Reject non-image mime types cleanly without regex drift
+    if (info.mime && !info.mime.startsWith('image/')) continue;
+
+    const downloadUrl = info.url || info.thumburl;
     if (!downloadUrl) continue;
 
     results.push({
@@ -135,10 +150,10 @@ export function parseWikimediaResponse(data) {
       downloadUrl,
       previewUrl: info.thumburl || info.url,
       title: page.title,
-      width: info.width,
-      height: info.height,
+      width: info.width || 0,
+      height: info.height || 0,
       pageUrl: info.descriptionurl || info.descriptionshorturl,
-      attribution: `Diagram/Image from Wikimedia Commons: ${page.title}`,
+      attribution: `Image from Wikimedia Commons: ${page.title}`,
     });
   }
 
@@ -184,18 +199,22 @@ export function parsePixabayVideoResponse(data) {
 
   return data.hits
     .map((h) => {
-      const v = h.videos?.large || h.videos?.medium || h.videos?.small;
+      const v = h.videos?.large || h.videos?.medium || h.videos?.small || h.videos?.tiny;
       if (!v?.url) return null;
+
+      const width = v.width || h.videos?.medium?.width || h.videos?.small?.width || 0;
+      const height = v.height || h.videos?.medium?.height || h.videos?.small?.height || 0;
+      const previewUrl = h.videos?.medium?.thumbnail || h.videos?.small?.thumbnail || h.userImageURL || undefined;
 
       return {
         provider: 'pixabay',
         type: 'video',
         id: h.id,
         downloadUrl: v.url,
-        previewUrl: h.userImageURL || undefined,
+        previewUrl,
         title: h.tags,
-        width: v.width,
-        height: v.height,
+        width,
+        height,
         duration: h.duration,
         creator: h.user || 'Pixabay Videographer',
         pageUrl: h.pageURL,
@@ -236,23 +255,41 @@ export function parseUnsplashPhotoResponse(data) {
     .filter(Boolean);
 }
 
-export function selectBestAsset(assets, preferredProvider = 'auto', targetId = undefined) {
+export function filterAssetsByResolution(assets, minWidth = 0, minHeight = 0) {
+  if (!assets || assets.length === 0) return [];
+  if (minWidth <= 0 && minHeight <= 0) return assets;
+
+  const filtered = assets.filter((a) => {
+    const w = a.width || 0;
+    const h = a.height || 0;
+    if (minWidth > 0 && w > 0 && w < minWidth) return false;
+    if (minHeight > 0 && h > 0 && h < minHeight) return false;
+    return true;
+  });
+
+  // If filtering was too strict and eliminated everything, fallback to original to prevent hard stop
+  return filtered.length > 0 ? filtered : assets;
+}
+
+export function selectBestAsset(assets, preferredProvider = 'auto', targetId = undefined, minWidth = 0, minHeight = 0) {
   if (!assets || assets.length === 0) return null;
 
+  const candidatePool = filterAssetsByResolution(assets, minWidth, minHeight);
+
   if (targetId !== undefined && targetId !== null && targetId !== '') {
-    const matched = assets.find((a) => String(a.id) === String(targetId));
+    const matched = candidatePool.find((a) => String(a.id) === String(targetId));
     if (matched) return matched;
   }
 
   if (preferredProvider !== 'auto') {
-    const matched = assets.find((a) => a.provider === preferredProvider);
+    const matched = candidatePool.find((a) => a.provider === preferredProvider);
     if (matched) return matched;
   }
 
   return (
-    assets.find((a) => a.provider === 'pexels') ||
-    assets.find((a) => a.provider === 'unsplash') ||
-    assets.find((a) => a.provider === 'pixabay') ||
-    assets[0]
+    candidatePool.find((a) => a.provider === 'pexels') ||
+    candidatePool.find((a) => a.provider === 'unsplash') ||
+    candidatePool.find((a) => a.provider === 'pixabay') ||
+    candidatePool[0]
   );
 }
