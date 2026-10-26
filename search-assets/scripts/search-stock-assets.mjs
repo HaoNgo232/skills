@@ -1,0 +1,463 @@
+#!/usr/bin/env node
+/**
+ * scripts/search-stock-assets.mjs
+ *
+ * Standalone global tool to search, curate, download, and format stock media assets (Photos & Videos)
+ * from Pexels, Pixabay, Unsplash, and Wikimedia Commons.
+ *
+ * Can run standalone in any folder or within any video/Remotion/HyperFrames project.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import {
+  parseAssetCliArgs,
+  parsePexelsPhotoResponse,
+  parseUnsplashPhotoResponse,
+  parsePixabayPhotoResponse,
+  parseWikimediaResponse,
+  parsePexelsVideoResponse,
+  parsePixabayVideoResponse,
+  selectBestAsset,
+} from './lib/stock-assets.mjs';
+import { loadEnv } from './lib/env.mjs';
+
+// Parse arguments
+const opts = parseAssetCliArgs(process.argv.slice(2));
+
+// Load environment variables across multi-tier hierarchy
+loadEnv({ customEnv: opts.env, targetDir: opts.dest || opts.slug || opts.outDir });
+
+const PEXELS_KEY = process.env.PEXELS_API_KEY || '';
+const PIXABAY_KEY = process.env.PIXABAY_API_KEY || '';
+const UNSPLASH_KEY = process.env.UNSPLASH_ACCESS_KEY || '';
+
+/**
+ * Fetch photos from Pexels API
+ */
+async function fetchPexelsPhotos(query, limit = 5) {
+  if (!PEXELS_KEY) return [];
+  try {
+    const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${limit}`;
+    const res = await fetch(url, { headers: { Authorization: PEXELS_KEY } });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return parsePexelsPhotoResponse(data);
+  } catch (err) {
+    console.warn(`[StockAssets] Pexels photo search failed: ${err.message}`);
+    return [];
+  }
+}
+
+/**
+ * Fetch photos from Unsplash API
+ */
+async function fetchUnsplashPhotos(query, limit = 5) {
+  if (!UNSPLASH_KEY) return [];
+  try {
+    const url = `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=${limit}`;
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Client-ID ${UNSPLASH_KEY}`,
+      },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return parseUnsplashPhotoResponse(data);
+  } catch (err) {
+    console.warn(`[StockAssets] Unsplash photo search failed: ${err.message}`);
+    return [];
+  }
+}
+
+/**
+ * Fetch photos / illustrations from Pixabay API
+ */
+async function fetchPixabayPhotos(query, limit = 5) {
+  if (!PIXABAY_KEY) return [];
+  try {
+    const safeLimit = Math.max(3, Math.min(200, limit));
+    const url = `https://pixabay.com/api/?key=${PIXABAY_KEY}&q=${encodeURIComponent(query)}&image_type=all&per_page=${safeLimit}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return parsePixabayPhotoResponse(data);
+  } catch (err) {
+    console.warn(`[StockAssets] Pixabay photo search failed: ${err.message}`);
+    return [];
+  }
+}
+
+/**
+ * Fetch scientific diagrams / illustrations from Wikimedia Commons API (Free, No API key needed)
+ */
+async function fetchWikimediaPhotos(query, limit = 5) {
+  try {
+    const searchUrl = `https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srsearch=${encodeURIComponent(query)}&srnamespace=6&srlimit=${limit}`;
+    const searchRes = await fetch(searchUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+    });
+    if (!searchRes.ok) return [];
+    const searchData = await searchRes.json();
+    const titles = searchData.query?.search?.map((s) => s.title);
+    if (!titles || titles.length === 0) return [];
+
+    const infoUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(titles.join('|'))}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1200&format=json`;
+    const infoRes = await fetch(infoUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+    });
+    if (!infoRes.ok) return [];
+    const infoData = await infoRes.json();
+    return parseWikimediaResponse(infoData);
+  } catch (err) {
+    console.warn(`[StockAssets] Wikimedia search failed: ${err.message}`);
+    return [];
+  }
+}
+
+/**
+ * Fetch videos from Pexels API
+ */
+async function fetchPexelsVideos(query, orientation = 'portrait', limit = 5) {
+  if (!PEXELS_KEY) return [];
+  try {
+    const url = `https://api.pexels.com/v1/videos/search?query=${encodeURIComponent(query)}&orientation=${orientation}&per_page=${limit}`;
+    const res = await fetch(url, { headers: { Authorization: PEXELS_KEY } });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return parsePexelsVideoResponse(data, orientation);
+  } catch (err) {
+    console.warn(`[StockAssets] Pexels video search failed: ${err.message}`);
+    return [];
+  }
+}
+
+/**
+ * Fetch videos from Pixabay API
+ */
+async function fetchPixabayVideos(query, limit = 5) {
+  if (!PIXABAY_KEY) return [];
+  try {
+    const url = `https://pixabay.com/api/videos/?key=${PIXABAY_KEY}&q=${encodeURIComponent(query)}&per_page=${limit * 2}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return parsePixabayVideoResponse(data);
+  } catch (err) {
+    console.warn(`[StockAssets] Pixabay video search failed: ${err.message}`);
+    return [];
+  }
+}
+
+/**
+ * Download file helper with proper user-agent
+ */
+async function downloadFile(url, destPath) {
+  const dir = path.dirname(destPath);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to download ${url}: HTTP ${res.status} ${res.statusText}`);
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+  fs.writeFileSync(destPath, Buffer.from(arrayBuffer));
+}
+
+/**
+ * Check if command exists in PATH
+ */
+function hasCommand(cmd) {
+  try {
+    execFileSync(cmd, ['-version'], { stdio: 'pipe' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Process downloaded photo: generate 120px blur thumbnail
+ */
+function processPhoto(photoPath, blurPath) {
+  try {
+    execFileSync('ffmpeg', ['-y', '-i', photoPath, '-vf', 'scale=120:-1', blurPath], { stdio: 'pipe' });
+  } catch {
+    try {
+      execFileSync('convert', [photoPath, '-resize', '120x', blurPath], { stdio: 'pipe' });
+    } catch (err) {
+      console.warn(`[StockAssets] Notice: Could not generate blur thumbnail (ffmpeg/convert not available): ${err.message}`);
+    }
+  }
+}
+
+/**
+ * Process downloaded video with FFmpeg: trim, mute, normalize to 1080x1920
+ */
+function processVideo(inputPath, outputPath, duration) {
+  const dir = path.dirname(outputPath);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const ffmpegArgs = [
+    '-y',
+    '-ss', '0',
+    '-i', inputPath,
+  ];
+
+  if (duration && duration > 0) {
+    ffmpegArgs.push('-t', String(duration));
+  }
+
+  ffmpegArgs.push(
+    '-an', // Mute audio completely
+    '-vf', 'scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black',
+    '-c:v', 'libx264',
+    '-preset', 'fast',
+    '-crf', '22',
+    '-pix_fmt', 'yuv420p',
+    outputPath
+  );
+
+  try {
+    execFileSync('ffmpeg', ffmpegArgs, { stdio: 'pipe' });
+  } catch (err) {
+    console.warn(`[StockAssets] FFmpeg processing failed: ${err.message}. Saving original video without transcoding.`);
+    fs.copyFileSync(inputPath, outputPath);
+  }
+}
+
+/**
+ * Resolve target destination path based on CLI options
+ */
+function resolveDestination(opts, fileExt, isVideo = false) {
+  const cwd = process.cwd();
+
+  // 1. Direct file or folder specified via --dest or --out
+  if (opts.dest) {
+    const resolved = path.resolve(cwd, opts.dest);
+    // If ends with extension or looks like a file name
+    if (path.extname(resolved)) {
+      return {
+        filePath: resolved,
+        dirPath: path.dirname(resolved),
+        baseName: path.basename(resolved, path.extname(resolved)),
+      };
+    }
+    // Is directory
+    const baseName = opts.name || `asset_${Date.now()}`;
+    const fileName = `${baseName}.${fileExt}`;
+    return {
+      filePath: path.join(resolved, fileName),
+      dirPath: resolved,
+      baseName,
+    };
+  }
+
+  // 2. Slug specified (Remotion / HyperFrames project structure)
+  if (opts.slug) {
+    const hasPublicDir = fs.existsSync(path.join(cwd, 'public'));
+    const slugBaseDir = hasPublicDir ? path.join(cwd, 'public', opts.slug) : path.join(cwd, opts.slug);
+    const targetDir = isVideo ? path.join(slugBaseDir, 'scenes') : slugBaseDir;
+    const baseName = opts.name || `asset_${Date.now()}`;
+    const fileName = `${baseName}.${fileExt}`;
+    return {
+      filePath: path.join(targetDir, fileName),
+      dirPath: targetDir,
+      baseName,
+    };
+  }
+
+  // 3. Out-dir or fallback
+  const targetDir = opts.outDir ? path.resolve(cwd, opts.outDir) : path.join(cwd, 'assets');
+  const baseName = opts.name || `asset_${Date.now()}`;
+  const fileName = `${baseName}.${fileExt}`;
+  return {
+    filePath: path.join(targetDir, fileName),
+    dirPath: targetDir,
+    baseName,
+  };
+}
+
+async function main() {
+  // Direct download mode when explicit download-url is provided
+  if (opts.downloadUrl && (opts.dest || (opts.slug && opts.name) || opts.name)) {
+    if (opts.type === 'photo') {
+      const extMatch = opts.downloadUrl.match(/\.(png|jpg|jpeg|webp)/i);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+      const dest = resolveDestination(opts, ext, false);
+      const blurPath = path.join(dest.dirPath, `${dest.baseName}_blur.jpg`);
+
+      console.log(`[StockAssets] Downloading photo directly from ${opts.downloadUrl} to ${dest.filePath}...`);
+      await downloadFile(opts.downloadUrl, dest.filePath);
+
+      if (!opts.noBlur) {
+        console.log(`[StockAssets] Generating 120px blur thumbnail to ${blurPath}...`);
+        processPhoto(dest.filePath, blurPath);
+      }
+
+      console.log(`[StockAssets] Photo successfully prepared:`);
+      console.log(JSON.stringify({
+        status: 'ready',
+        type: 'photo',
+        path: dest.filePath,
+        blurPath: !opts.noBlur ? blurPath : null,
+        attribution: opts.attribution || `Photo from ${opts.provider || 'stock'}`,
+        provider: opts.provider || 'direct',
+      }, null, 2));
+      return;
+    } else {
+      // Video
+      const dest = resolveDestination(opts, 'mp4', true);
+      const rawTempPath = path.join(dest.dirPath, `temp_${Date.now()}.mp4`);
+
+      console.log(`[StockAssets] Downloading raw video directly to temporary file...`);
+      await downloadFile(opts.downloadUrl, rawTempPath);
+
+      console.log(`[StockAssets] Processing video via FFmpeg (trim: ${opts.duration}s, mute, 1080x1920)...`);
+      processVideo(rawTempPath, dest.filePath, opts.duration);
+
+      if (fs.existsSync(rawTempPath)) {
+        try { fs.unlinkSync(rawTempPath); } catch {}
+      }
+
+      console.log(`[StockAssets] Video successfully prepared:`);
+      console.log(JSON.stringify({
+        status: 'ready',
+        type: 'video',
+        path: dest.filePath,
+        attribution: opts.attribution || `Video from ${opts.provider || 'stock'}`,
+        provider: opts.provider || 'direct',
+      }, null, 2));
+      return;
+    }
+  }
+
+  if (!opts.query) {
+    console.log(`Usage:
+  node scripts/search-stock-assets.mjs --type <photo|video> --query "<keywords>" [options]
+
+Options:
+  --dest <path>         Exact output file path or directory (standalone anywhere)
+  --slug <slug>         Remotion/video slug directory (saves into public/<slug>/ or <slug>/)
+  --name <name>         Base name for saved files (e.g. hero-bg)
+  --duration <sec>      Trim duration for video in seconds (default: 5)
+  --provider <name>     pexels | unsplash | pixabay | wikimedia | auto (default: auto)
+  --orientation <dir>   portrait | landscape | all (default: portrait for video, all for photo)
+  --limit <num>         Number of candidates to fetch (default: 5)
+  --no-blur             Skip generating blur thumbnail for photos
+  --id <asset-id>       Select specific candidate by provider ID
+  --download-url <url>  Direct download from known URL
+  --env <path>          Path to explicit .env file
+`);
+    process.exit(1);
+  }
+
+  console.log(`[StockAssets] Searching for ${opts.type}s with query: "${opts.query}" (provider: ${opts.provider})`);
+
+  const candidates = [];
+
+  if (opts.type === 'photo') {
+    if (opts.provider === 'pexels' || opts.provider === 'auto') {
+      const pexelsPhotos = await fetchPexelsPhotos(opts.query, opts.limit);
+      candidates.push(...pexelsPhotos);
+    }
+    if (opts.provider === 'unsplash' || opts.provider === 'auto') {
+      const unsplashPhotos = await fetchUnsplashPhotos(opts.query, opts.limit);
+      candidates.push(...unsplashPhotos);
+    }
+    if (opts.provider === 'pixabay' || opts.provider === 'auto') {
+      const pixabayPhotos = await fetchPixabayPhotos(opts.query, opts.limit);
+      candidates.push(...pixabayPhotos);
+    }
+    if (opts.provider === 'wikimedia' || (opts.provider === 'auto' && candidates.length === 0)) {
+      const wikiPhotos = await fetchWikimediaPhotos(opts.query, opts.limit);
+      candidates.push(...wikiPhotos);
+    }
+  } else {
+    // Video
+    if (opts.provider === 'pexels' || opts.provider === 'auto') {
+      const pexelsVideos = await fetchPexelsVideos(opts.query, opts.orientation, opts.limit);
+      candidates.push(...pexelsVideos);
+    }
+    if (opts.provider === 'pixabay' || (opts.provider === 'auto' && candidates.length === 0)) {
+      const pixabayVideos = await fetchPixabayVideos(opts.query, opts.limit);
+      candidates.push(...pixabayVideos);
+    }
+  }
+
+  if (candidates.length === 0) {
+    console.warn(`[StockAssets] No ${opts.type}s found matching query: "${opts.query}".`);
+    if (!PEXELS_KEY && !PIXABAY_KEY && !UNSPLASH_KEY) {
+      console.warn(`[StockAssets] Note: No API keys found (PEXELS_API_KEY, PIXABAY_API_KEY, UNSPLASH_ACCESS_KEY). For commercial stock media, configure them in ~/.agents/.env`);
+    }
+    return;
+  }
+
+  const selected = selectBestAsset(candidates, opts.provider, opts.id);
+  console.log(`[StockAssets] Found ${candidates.length} candidate(s). Selected match from ${selected.provider}: ${selected.downloadUrl}`);
+
+  // If destination is requested (--dest, or --slug & --name, or --name)
+  const shouldDownload = Boolean(opts.dest || (opts.slug && opts.name) || (opts.outDir && opts.name));
+
+  if (shouldDownload) {
+    if (opts.type === 'photo') {
+      const extMatch = selected.downloadUrl.match(/\.(png|jpg|jpeg|webp)/i);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+      const dest = resolveDestination(opts, ext, false);
+      const blurPath = path.join(dest.dirPath, `${dest.baseName}_blur.jpg`);
+
+      console.log(`[StockAssets] Downloading photo to ${dest.filePath}...`);
+      await downloadFile(selected.downloadUrl, dest.filePath);
+
+      if (!opts.noBlur) {
+        console.log(`[StockAssets] Generating 120px blur thumbnail to ${blurPath}...`);
+        processPhoto(dest.filePath, blurPath);
+      }
+
+      console.log(`[StockAssets] Photo successfully prepared:`);
+      console.log(JSON.stringify({
+        status: 'ready',
+        type: 'photo',
+        path: dest.filePath,
+        blurPath: !opts.noBlur ? blurPath : null,
+        attribution: selected.attribution,
+        provider: selected.provider,
+      }, null, 2));
+    } else {
+      // Video
+      const dest = resolveDestination(opts, 'mp4', true);
+      const rawTempPath = path.join(dest.dirPath, `temp_${Date.now()}.mp4`);
+
+      console.log(`[StockAssets] Downloading raw video to temporary file...`);
+      await downloadFile(selected.downloadUrl, rawTempPath);
+
+      console.log(`[StockAssets] Processing video via FFmpeg (trim: ${opts.duration}s, mute, 1080x1920)...`);
+      processVideo(rawTempPath, dest.filePath, opts.duration);
+
+      if (fs.existsSync(rawTempPath)) {
+        try { fs.unlinkSync(rawTempPath); } catch {}
+      }
+
+      console.log(`[StockAssets] Video successfully prepared:`);
+      console.log(JSON.stringify({
+        status: 'ready',
+        type: 'video',
+        path: dest.filePath,
+        attribution: selected.attribution,
+        provider: selected.provider,
+      }, null, 2));
+    }
+  } else {
+    // Just display candidate metadata
+    console.log(JSON.stringify(candidates, null, 2));
+  }
+}
+
+main().catch((err) => {
+  console.error(`[StockAssets] Fatal error: ${err.message}`);
+  process.exit(1);
+});

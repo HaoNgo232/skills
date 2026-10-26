@@ -1,0 +1,28 @@
+{
+  "name": "search-assets",
+  "version": "1.0.0",
+  "description": "Standalone & Global Media Asset Search & Downloader (Pexels, Pixabay, Unsplash, Wikimedia Commons)",
+  "type": "module",
+  "bin": {
+    "search-assets": "./scripts/search-assets.mjs",
+    "search-stock": "./scripts/search-stock-assets.mjs",
+    "search-historical": "./scripts/search-historical-assets.mjs"
+  },
+  "scripts": {
+    "setup": "node ./scripts/setup.mjs",
+    "doctor": "node ./scripts/setup.mjs",
+    "stock": "node ./scripts/search-stock-assets.mjs",
+    "historical": "node ./scripts/search-historical-assets.mjs"
+  },
+  "keywords": [
+    "stock-photos",
+    "stock-videos",
+    "pexels",
+    "pixabay",
+    "unsplash",
+    "wikimedia",
+    "remotion",
+    "hyperframes"
+  ],
+  "license": "MIT"
+}

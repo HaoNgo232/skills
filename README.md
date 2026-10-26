@@ -30,6 +30,10 @@ Coordinates complex multi-file tasks by planning, classifying dependencies into 
 ### [read-documents](./read-documents/SKILL.md)
 Reads bulky or non-plain-text files (PDF, Word, PowerPoint, Excel, EPUB, images, audio, ZIP) by converting them to Markdown with Microsoft MarkItDown before reading.
 
+### [search-assets](./search-assets/SKILL.md)
+Searches and downloads copyright-free stock photos and 9:16 videos (Pexels, Pixabay, Unsplash, Wikimedia Commons) and authentic historical archive images with standalone multi-tier env loading and automated media preprocessing.
+
+
 
 ---
 
