@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrchestratorHandoff",
+  "type": "object",
+  "required": ["task_id", "objective", "inputs", "constraints", "done_criteria", "output_format", "escalate_if"],
+  "additionalProperties": false,
+  "properties": {
+    "task_id":       { "type": "string", "pattern": "^T[0-9]+$" },
+    "objective":     { "type": "string", "maxLength": 240, "description": "Một câu duy nhất." },
+    "inputs":        { "type": "array", "items": { "type": "string" }, "description": "Đường dẫn file, ID tài liệu, hoặc mô tả dữ liệu." },
+    "constraints":   { "type": "array", "items": { "type": "string" } },
+    "done_criteria": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "output_format": { "type": "string", "description": "Ví dụ: markdown report, JSON theo schema X, diff patch." },
+    "escalate_if":   { "type": "array", "items": { "type": "string" }, "description": "Điều kiện dừng và báo lại orchestrator." },
+    "notes":         { "type": "string" }
+  }
+}
