@@ -9,11 +9,23 @@
 - capabilities:      <danh sách capability đã bind, hoặc "fallback: single-context">
 
 ## Tasks
-| task_id | objective | assigned_to | status | done_criteria | escalate_if | output_ref |
-|---------|-----------|-------------|--------|----------------|-------------|------------|
-| T1      |           |             | todo   |                |             |            |
+| task_id | objective | assigned_to | status | done_criteria | escalate_if | write_set | output_ref |
+|---------|-----------|-------------|--------|---------------|-------------|-----------|------------|
+| T1      |           |             | todo   |               |             |           |            |
 
 Trạng thái hợp lệ: `todo` → `in_progress` → `done` | `blocked` | `escalated` | `failed`
+
+## Locks
+| resource | held_by (task_id) | since |
+|----------|-------------------|-------|
+
+## Verification
+| task_id | base_rev | rev_at_run | result | valid |
+|---------|----------|------------|--------|-------|
+| T1      |          |            |        | yes / stale / invalidated |
+
+## Invalidation log
+- <thời điểm> — task — lý do (write nào chạm read_set) — hành động (block/abort/re-run)
 
 ## Decisions
 - <thời điểm> — <quyết định> — <lý do>
@@ -27,3 +39,5 @@ Trạng thái hợp lệ: `todo` → `in_progress` → `done` | `blocked` | `esc
 - [ ] Không vi phạm điều cấm
 - [ ] Rủi ro/giả định đã nêu
 - [ ] Capabilities đã ghi; fallback đã báo
+- [ ] Không có hai task ghi cùng `write_set` mà thiếu serialize/cách ly
+- [ ] Không task nào `done` từ observation `stale`/`invalidated` chưa re-run

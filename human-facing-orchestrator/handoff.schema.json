@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "OrchestratorHandoff",
   "type": "object",
-  "required": ["task_id", "objective", "inputs", "constraints", "done_criteria", "output_format", "escalate_if"],
+  "required": ["task_id", "objective", "inputs", "constraints", "done_criteria", "output_format", "escalate_if", "read_set", "write_set"],
   "additionalProperties": false,
   "properties": {
     "task_id":       { "type": "string", "pattern": "^T[0-9]+$" },
@@ -12,6 +12,30 @@
     "done_criteria": { "type": "array", "minItems": 1, "items": { "type": "string" } },
     "output_format": { "type": "string", "description": "Ví dụ: markdown report, JSON theo schema X, diff patch." },
     "escalate_if":   { "type": "array", "items": { "type": "string" }, "description": "Điều kiện dừng và báo lại orchestrator." },
+    "read_set":  {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Tài nguyên chỉ đọc (file, bảng, endpoint)."
+    },
+    "write_set": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Tài nguyên sẽ ghi. Mảng rỗng nếu task chỉ đọc."
+    },
+    "base_rev":  {
+      "type": "string",
+      "description": "Revision lúc bắt đầu task."
+    },
+    "verify": {
+      "type": "object",
+      "required": ["required"],
+      "properties": {
+        "required":         { "type": "boolean" },
+        "command_hint":     { "type": "string" },
+        "expected":         { "type": "string" },
+        "window_exclusive": { "type": "boolean", "default": true }
+      }
+    },
     "notes":         { "type": "string" }
   }
 }
