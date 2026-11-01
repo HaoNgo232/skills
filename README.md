@@ -15,6 +15,9 @@ npx skills add HaoNgo232/skills
 ### [agent-dispatcher](./agent-dispatcher/SKILL.md)
 Dispatches coding tasks to external AI coding agent CLIs (such as Cline CLI, OpenCode) with identity verification, anti-self-dispatch guards, and context window isolation.
 
+### [commit](./commit/SKILL.md)
+Splits the working tree into logical conventional commits, one concern each, with preflight secret checks and explicit staging.
+
 ### [fact-check](./fact-check/SKILL.md)
 Verifies claims, news, and statements against primary sources with a structured evidence workflow.
 
