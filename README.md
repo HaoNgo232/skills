@@ -39,6 +39,10 @@ Searches and downloads copyright-free stock photos and 9:16 videos (Pexels, Pixa
 ### [skill-eval-gate](./skill-eval-gate/SKILL.md)
 Validates an AI skill under development by running delta evals (with vs without skill), regression vs baseline, cross-model/tool stability, fresh-context portability, and token cost; returns a KEEP / REWRITE / DROP verdict.
 
+### [ux-workflow-and-interaction-auditor](./ux-workflow-and-interaction-auditor/SKILL.md)
+UX workflow and interaction audit: detect clunky workflows, redundant clicks (excise tasks), attention fragmentation, missing UI states, cognitive overload, and form friction.
+
+
 
 
 
