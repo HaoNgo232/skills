@@ -36,6 +36,10 @@ Reads bulky or non-plain-text files (PDF, Word, PowerPoint, Excel, EPUB, images,
 ### [search-assets](./search-assets/SKILL.md)
 Searches and downloads copyright-free stock photos and 9:16 videos (Pexels, Pixabay, Unsplash, Wikimedia Commons) and authentic historical archive images with standalone multi-tier env loading and automated media preprocessing.
 
+### [skill-eval-gate](./skill-eval-gate/SKILL.md)
+Validates an AI skill under development by running delta evals (with vs without skill), regression vs baseline, cross-model/tool stability, fresh-context portability, and token cost; returns a KEEP / REWRITE / DROP verdict.
+
+
 
 
 ---
