@@ -1,0 +1,17 @@
+{
+  "report_type": "overview",
+  "brand": "Tên thương hiệu",
+  "agency": "Đơn vị thực hiện",
+  "period": "01/06/2026 - 30/10/2026",
+  "groups": "6-7,8,9,10",
+  "tiktok": "inputs/tiktok.csv",
+  "facebook": "inputs/facebook.csv",
+  "youtube": "inputs/youtube.json",
+  "followers": "inputs/followers.csv",
+  "milestones": "inputs/milestones.json",
+  "top_n": 5,
+  "output_dir": "output",
+  "theme": "kami",
+  "sources": ["TikTok Studio", "Meta Business Suite", "YouTube"],
+  "notes": ["Ghi chú riêng của người lập báo cáo."]
+}

@@ -20,3 +20,7 @@ yarn-error.log*
 scratch/
 *.tmp
 *.bak
+
+# Python
+__pycache__/
+*.pyc

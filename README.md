@@ -39,6 +39,9 @@ Searches and downloads copyright-free stock photos and 9:16 videos (Pexels, Pixa
 ### [skill-eval](./skill-eval/SKILL.md)
 Runs and grades evals for any skill that ships `evals/evals.json`: independent worker and grader, evidence-required grading, delta and regression against baseline, cost checks, and a KEEP / REWRITE / DROP verdict.
 
+### [social-report-generator](./social-report-generator/SKILL.md)
+Generates TikTok, Facebook Reels and YouTube Shorts performance reports as detailed or growth-overview A4 PDFs in Kami style with Times New Roman, data-backed recommendations, and optional config automation.
+
 ### [ux-workflow-and-interaction-auditor](./ux-workflow-and-interaction-auditor/SKILL.md)
 UX workflow and interaction audit: detect clunky workflows, redundant clicks (excise tasks), attention fragmentation, missing UI states, cognitive overload, and form friction.
 

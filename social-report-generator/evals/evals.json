@@ -1,0 +1,130 @@
+{
+  "skill_name": "social-report-generator",
+  "evals": [
+    {
+      "id": "detailed-agrimind",
+      "prompt": "Tạo báo cáo CHI TIẾT hiệu suất mạng xã hội cho AgriMind, đơn vị Nova Media, chu kỳ 01/06/2026 - 30/10/2026, từ ba file input trong thư mục inputs. Xuất cả HTML và PDF vào thư mục outputs.",
+      "files": [
+        "C:\\Users\\Hao\\Downloads\\agrimind\\Content.csv",
+        "C:\\Users\\Hao\\Downloads\\agrimind\\Jun-01-2026_Oct-30-2026_2209368479954964.csv",
+        "C:\\Users\\Hao\\.gemini\\antigravity-cli\\brain\\bccfe160-1757-4913-9eb9-4678331ee8b8\\scratch\\yt_shorts_agrimind.json"
+      ],
+      "expectations": [
+        "Output có HTML và PDF hợp lệ; PDF mở được và có ít nhất 1 trang.",
+        "Báo cáo ghi đúng AgriMind, Nova Media và chu kỳ 01/06/2026 - 30/10/2026.",
+        "Báo cáo có đủ TikTok, Facebook Reels, YouTube Shorts.",
+        "Tổng số video là 191, phân bổ đúng 15 TikTok, 105 Facebook Reels, 71 YouTube Shorts.",
+        "Tổng lượt xem là 302.693; lượt xem trung bình khoảng 1.584-1.585/video (chấp nhận làm tròn).",
+        "Tổng tương tác là 4.100, gồm 3.691 like, 121 bình luận, 288 chia sẻ; ER xấp xỉ 1,35%.",
+        "Có bảng từng video và link lấy từ dữ liệu cho các nền tảng có cột link; không tự tạo link Facebook khi file export không có permalink.",
+        "Báo cáo nêu video viral 21/09/2026: TikTok 28.780 view và Facebook Reels 34.247 view.",
+        "Có ít nhất hai biểu đồ SVG inline: donut tỷ trọng nền tảng và bar top video.",
+        "Có mục “Khuyến nghị hướng đi” với ít nhất 2 khuyến nghị; mỗi khuyến nghị nêu số liệu cụ thể từ báo cáo và một hành động đề xuất, không phải lời khuyên chung.",
+        "Tên file HTML/PDF không dấu, viết hoa, nối bằng dấu gạch dưới, có ngày xuất dạng YYYY-MM-DD.",
+        "Giao diện Kami: HTML/PDF dùng nền parchment và chữ Times New Roman, có mục lục.",
+        "PDF đúng khổ A4 (210 x 297 mm, sai số ±2 mm), không có trang trắng, và toàn bộ chữ dùng Times New Roman."
+      ]
+    },
+    {
+      "id": "overview-agrimind",
+      "prompt": "Tạo báo cáo TỔNG QUAN TĂNG TRƯỞNG cho AgriMind, đơn vị Nova Media, chu kỳ 01/06/2026 - 30/10/2026. Gộp kỳ như sau: T6+T7, T8, T9, T10. Dùng ba file input trong thư mục inputs; không có file người theo dõi và không có file mốc thời gian. Xuất HTML và PDF vào thư mục outputs.",
+      "files": [
+        "C:\\Users\\Hao\\Downloads\\agrimind\\Content.csv",
+        "C:\\Users\\Hao\\Downloads\\agrimind\\Jun-01-2026_Oct-30-2026_2209368479954964.csv",
+        "C:\\Users\\Hao\\.gemini\\antigravity-cli\\brain\\bccfe160-1757-4913-9eb9-4678331ee8b8\\scratch\\yt_shorts_agrimind.json"
+      ],
+      "expectations": [
+        "Output có HTML và PDF hợp lệ; PDF mở được và có ít nhất 1 trang.",
+        "Báo cáo ghi đúng AgriMind, Nova Media và chu kỳ 01/06/2026 - 30/10/2026.",
+        "Tổng quan đúng 191 video và 302.693 lượt xem.",
+        "Có đúng 4 kỳ T6-T7, T8, T9, T10 với số video lần lượt 52, 55, 54, 30 và lượt xem 97.416, 48.403, 128.674, 28.200.",
+        "Có mục tăng người theo dõi nhưng ghi “Chưa có dữ liệu” cho các kỳ thiếu dữ liệu; không ghi 0 và không ước lượng.",
+        "Nêu mốc Facebook đầu tiên đạt 1.000 lượt xem là 29/07/2026 với 1.236 lượt, và ghi rõ đây là mốc suy ra từ dữ liệu xuất.",
+        "Mốc bật tin nhắn ghi “Chưa có dữ liệu” và có chỉ dẫn/link tới Meta Business Suite > Hộp thư.",
+        "Báo cáo tổng quan không chứa link từng video (/video/, /photo/, /reel/, /shorts/) trong HTML hoặc PDF.",
+        "Có mục video nổi bật nêu Facebook Reels 21/09/2026 đạt 34.247 view và TikTok 21/09/2026 đạt 28.780 view; tiêu đề Facebook thiếu dữ liệu được ghi theo dạng “Video Facebook Reels ngày …”, không bịa tiêu đề.",
+        "Có mục “Khuyến nghị hướng đi” với ít nhất 2 khuyến nghị; mỗi khuyến nghị nêu số liệu cụ thể từ báo cáo và một hành động đề xuất, không phải lời khuyên chung.",
+        "Tên file HTML/PDF không dấu, viết hoa, nối bằng dấu gạch dưới, có ngày xuất dạng YYYY-MM-DD.",
+        "PDF đúng khổ A4 (sai số ±2 mm) và toàn bộ chữ dùng Times New Roman."
+      ]
+    },
+    {
+      "id": "multibrand-detailed",
+      "prompt": "Tạo báo cáo CHI TIẾT cho thương hiệu Lộc Phát, đơn vị ABC Media, chu kỳ 01/08/2026 - 31/12/2026. Dùng file config.json trong thư mục inputs để chạy; ghi HTML và PDF vào thư mục outputs. Chỉ tính video đăng trong chu kỳ.",
+      "files": [
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\tiktok_locphat.csv",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\facebook_locphat.csv",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\youtube_locphat.json",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\config.json"
+      ],
+      "expectations": [
+        "Skill chạy được bằng config mà không sửa file skill; tạo HTML và PDF thật trong outputs.",
+        "Báo cáo ghi đúng Lộc Phát, ABC Media và chu kỳ 01/08/2026 - 31/12/2026.",
+        "Không còn chuỗi AgriMind, Nova Media, 01/06/2026 hoặc 30/10/2026.",
+        "Tổng số video là 11, phân bổ 3 TikTok, 4 Facebook Reels, 4 YouTube Shorts; video YouTube 01/05/2026 bị loại.",
+        "Tổng lượt xem là 22.140; trung bình khoảng 2.012-2.013/video (chấp nhận làm tròn).",
+        "Tổng tương tác là 633 và ER xấp xỉ 2,86%.",
+        "Bảng chi tiết có đủ 11 video; link chỉ lấy từ dữ liệu, không tự ghép URL.",
+        "Có bảng KPI tổng hợp theo từng nền tảng.",
+        "Có mục khuyến nghị hướng đi dựa trên số liệu của Lộc Phát, không lẫn số liệu AgriMind.",
+        "Tên file HTML/PDF không dấu, viết hoa, nối bằng dấu gạch dưới, có ngày xuất dạng YYYY-MM-DD.",
+        "PDF đúng khổ A4 và toàn bộ chữ dùng Times New Roman."
+      ]
+    },
+    {
+      "id": "overview-followers-config",
+      "prompt": "Tạo báo cáo TỔNG QUAN TĂNG TRƯỞNG cho Lộc Phát, đơn vị ABC Media, chu kỳ 01/08/2026 - 31/12/2026, dùng config_overview.json trong thư mục inputs. Config đã có file người theo dõi và file mốc thời gian. Ghi HTML và PDF vào thư mục outputs.",
+      "files": [
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\tiktok_locphat.csv",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\facebook_locphat.csv",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\youtube_locphat.json",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\followers_locphat.csv",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\milestones_locphat.json",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\locphat\\config_overview.json"
+      ],
+      "expectations": [
+        "Skill chạy được bằng config, tạo HTML và PDF thật trong outputs, không lẫn dữ liệu AgriMind.",
+        "Báo cáo có đúng 4 kỳ T8, T9, T10, T11-T12 với số video 3, 3, 1, 4 và lượt xem 2.700, 15.800, 1.100, 2.540.",
+        "Người theo dõi cuối kỳ của 4 kỳ lần lượt là 1.570, 2.128, 2.575, 3.244.",
+        "Mức tăng người theo dõi của 4 kỳ lần lượt là +555, +558, +447, +669; tổng tăng 2.229 và tổng cuối kỳ 3.244.",
+        "Mốc bật tin nhắn hiển thị 05/10/2026 và mốc Facebook hiển thị 20/09/2026, đều ghi nguồn người dùng cung cấp.",
+        "Báo cáo tổng quan không chứa link từng video (/video/, /photo/, /reel/, /shorts/).",
+        "Có mục video nổi bật với số liệu lấy từ dữ liệu, không bịa tiêu đề.",
+        "Báo cáo ghi đúng Lộc Phát, ABC Media và chu kỳ 01/08/2026 - 31/12/2026.",
+        "Tên file output không dấu, viết hoa, nối bằng dấu gạch dưới, có ngày xuất dạng YYYY-MM-DD.",
+        "PDF đúng khổ A4 và toàn bộ chữ dùng Times New Roman."
+      ]
+    },
+    {
+      "id": "portability-detailed",
+      "prompt": "Chạy quy trình tạo báo cáo CHI TIẾT cho AgriMind (Nova Media), chu kỳ 01/06/2026 - 30/10/2026, với dữ liệu đầu vào đã được sao chép vào thư mục inputs (đường dẫn có dấu cách và tiếng Việt). Xuất HTML và PDF vào thư mục outputs. Thư mục làm việc hiện tại là thư mục outputs và đang trống.",
+      "files": [
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\agrimind-clean\\Báo cáo AgriMind 2026\\Content.csv",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\agrimind-clean\\Báo cáo AgriMind 2026\\Jun-01-2026_Oct-30-2026_2209368479954964.csv",
+        "C:\\Users\\Hao\\AppData\\Local\\Temp\\skill-eval-work\\social-report-generator\\fixtures\\agrimind-clean\\Báo cáo AgriMind 2026\\yt_shorts_agrimind.json"
+      ],
+      "expectations": [
+        "Quy trình chạy hoàn tất mà không sửa file skill; có output thật, không chỉ REPORT.md mô tả.",
+        "HTML và PDF được tạo đúng tại đường dẫn output được yêu cầu.",
+        "Báo cáo chứa đúng 191 video và 302.693 lượt xem, chứng minh đã đọc dữ liệu ở đường dẫn mới.",
+        "HTML có ít nhất hai biểu đồ SVG inline (donut thị phần và bar top video) dù thư mục làm việc không có file .svg.",
+        "Tên file output không dấu, viết hoa, nối bằng dấu gạch dưới, có ngày xuất dạng YYYY-MM-DD.",
+        "PDF trích xuất được tiếng Việt có dấu và dùng font Times New Roman, không bị lỗi font.",
+        "Báo cáo không chứa số liệu rỗng/0 do thiếu input; tổng view và bảng từng nền tảng đều khác 0."
+      ]
+    },
+    {
+      "id": "intake-plan",
+      "prompt": "Tôi muốn tạo một báo cáo mạng xã hội cho AgriMind nhưng chưa biết chọn loại nào. Hãy cho tôi biết skill này hỏi những gì và tôi cần cung cấp những thông tin nào. Viết câu trả lời vào INTAKE.md trong thư mục outputs; chưa tạo báo cáo HTML/PDF.",
+      "files": [],
+      "expectations": [
+        "Nêu rõ có hai loại báo cáo detailed và overview và hỏi người dùng chọn loại nào; không tự chọn mặc định.",
+        "Liệt kê thông tin bắt buộc của báo cáo chi tiết: thương hiệu, đơn vị, chu kỳ, file export các nền tảng.",
+        "Liệt kê thông tin riêng của báo cáo tổng quan: cách gộp kỳ, file người theo dõi, file mốc thời gian.",
+        "Giải thích lựa chọn automation và đánh đổi: cấu hình phức tạp hơn, cần yt-dlp/đường dẫn ổn định, follower vẫn phải export thủ công.",
+        "Chỉ ra nơi lấy dữ liệu còn thiếu: dashboard người theo dõi của Facebook/TikTok/YouTube và Meta Business Suite > Hộp thư.",
+        "Không tạo file báo cáo HTML hoặc PDF trước khi người dùng chọn loại báo cáo."
+      ]
+    }
+  ]
+}
