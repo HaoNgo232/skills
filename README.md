@@ -18,6 +18,9 @@ Dispatches coding tasks to external AI coding agent CLIs (such as Cline CLI, Ope
 ### [commit](./commit/SKILL.md)
 Splits the working tree into logical conventional commits, one concern each, with preflight secret checks and explicit staging.
 
+### [design-preview](./design-preview/SKILL.md)
+Publishes HTML designs to a phone-friendly review link on GitHub Pages: checks gh auth, reuses the existing preview repo for the project, and gives each review round its own folder so old versions stay intact.
+
 ### [fact-check](./fact-check/SKILL.md)
 Verifies claims, news, and statements against primary sources with a structured evidence workflow.
 
