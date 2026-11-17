@@ -13,8 +13,8 @@ Deliverable: one link, opened by a non-technical reviewer on a phone, showing th
 2. **Find the repo.** In order: `.design-preview.json` at the project root, `git -C site remote -v`, then `gh repo list <owner> --limit 200 --json name,url` matched against this project's name. One clear match: use it. No match: propose `<folder-name>-designs` and ask before `gh repo create --public` — Pages on a free account requires a public repo. Ambiguous: stop and ask; guess nothing.
 3. **Pick the round folder.** Next free `vN` in the repo. A project whose first round sits at the repo root keeps it there and numbers the next round `v2`.
 4. **Build the round** in `site/vN/`: the design HTML files, their assets at the same relative paths, and an `index.html` gallery (thumbnail, name, one-sentence description, button per design) with thumbnails in `thumbs/`. Self-contained — nothing in a round points outside its own folder.
-5. **Push.** Commit, pull the repo first if `site/` is already a clone, push. Update the repo-root `index.html` to list rounds newest-first. Rewrite `.design-preview.json` with owner, repo, url, folder.
-6. **Verify.** Poll the round URL until it returns 200 (a fresh 404 for ~2 minutes is normal), then check every page and a couple of assets. Report the round link, the repo, and how to add the next round.
+5. **Push and record.** Commit, pull the repo first if `site/` is already a clone, push. Update the repo-root `index.html` to list rounds newest-first, and rewrite the repo `README.md` as the durable index of every round — newest first, one row each: round folder, what it contains, the live link. Rewrite `.design-preview.json` with owner, repo, url, folder. The README is how the user finds a link months later without the session it came from.
+6. **Verify.** Poll the round URL until it returns 200 (a fresh 404 for ~2 minutes is normal), then check every page and a couple of assets. Report the round link, the repo, and point the user at the README index.
 
 ## Reference
 
