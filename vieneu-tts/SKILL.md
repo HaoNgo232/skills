@@ -3,8 +3,9 @@ name: vieneu-tts
 description: >
   Offline Vietnamese text-to-speech (TTS) and instant voice cloning using VieNeu-TTS v3 Turbo.
   Use when synthesizing Vietnamese speech, dubbing, generating audio with emotion tags (e.g. [cười], [thở dài], [hắng giọng]),
-  cloning a voice from an audio reference clip, or calling local OpenAI-compatible speech endpoints.
-argument-hint: "[--text <string>] [--voice <name>] [--out <path>]"
+  cloning a voice from an audio reference clip, calling local OpenAI-compatible speech endpoints,
+  or generating word-level timestamps and SRT subtitles for programmatic video (Remotion/HyperFrames).
+argument-hint: "[--text <string>] [--voice <name>] [--out <path>] [--timestamps] [--srt]"
 license: Apache-2.0
 ---
 
@@ -90,6 +91,15 @@ python ~/.agents/skills/vieneu-tts/scripts/tts.py \
 
 # Custom sample rate (e.g. 24kHz for telephony or lightweight usage)
 python ~/.agents/skills/vieneu-tts/scripts/tts.py --text "Kiểm tra âm thanh." --sample-rate 24000 --out sample_24k.wav
+
+# Programmatic Video: Generate audio + word-level timestamps & SRT subtitles (Requires GROQ_API_KEY)
+python ~/.agents/skills/vieneu-tts/scripts/tts.py \
+  --text "Chào mừng các bạn đến với video tự động hóa thông minh." \
+  --voice "Hao" \
+  --timestamps \
+  --srt \
+  --out video_speech.wav
+# Generates: video_speech.wav, video_speech.meta.json (word-by-word timing), and video_speech.srt
 ```
 
 ### Method B: Standard OpenAI API Endpoint (`POST /v1/audio/speech`)
@@ -146,7 +156,31 @@ curl -X POST http://localhost:8000/v1/voices \
 
 ---
 
-## 5. Hardware Constraints & Tuning (Local Machine)
+## 5. Programmatic Video & Word-Level Timestamps (Optional)
+
+VieNeu-TTS itself is 100% offline and requires zero cloud keys. For programmatic video editors (Remotion, HyperFrames, CapCut) that require word-by-word kinetic subtitles or cut alignment:
+
+- **Enabled automatically** when `GROQ_API_KEY` is present in `~/.agents/.env` or OS environment.
+- **Checked via Doctor:** Run `python scripts/doctor.py` to see whether Groq alignment is `[OPTIONAL: ENABLED]` or `[OPTIONAL: DISABLED]`.
+
+### Output Artifacts
+Adding `--timestamps` and `--srt` generates synchronized files alongside the `.wav`:
+1. `<name>.wav`: 48kHz audio speech.
+2. `<name>.meta.json`: Word-level timestamps compatible with Remotion & HyperFrames:
+   ```json
+   {
+     "duration": 3.44,
+     "words": [
+       {"word": "Chào", "start": 0.02, "end": 0.26},
+       {"word": "mừng", "start": 0.26, "end": 0.48}
+     ]
+   }
+   ```
+3. `<name>.srt`: Standard subtitle file with segment start/end times.
+
+---
+
+## 6. Hardware Constraints & Tuning (Local Machine)
 
 - **CPU Architecture:** Intel Core i7-10750H (Comet Lake, AVX2).
 - **Precision:** Strictly **`fp32`** (`VIENEU_PRECISION=fp32`).

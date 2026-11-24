@@ -30,6 +30,8 @@ def synthesize(
     sample_rate: int = 48000,
     response_format: str = "wav",
     api_url: str = DEFAULT_API_URL,
+    timestamps: bool = False,
+    srt: bool = False,
 ) -> None:
     if not check_service():
         sys.stderr.write(
@@ -76,6 +78,27 @@ def synthesize(
 
             size = os.path.getsize(output_path)
             print(f"Synthesized: {output_path} ({size:,} bytes, voice={voice})")
+
+            # Optional alignment for video timestamps
+            if timestamps or srt:
+                try:
+                    from align import extract_word_timestamps, save_meta_json, save_srt
+                    print("Extracting word-level timestamps via Groq Whisper...")
+                    align_data = extract_word_timestamps(output_path)
+                    base, _ = os.path.splitext(output_path)
+
+                    if timestamps:
+                        meta_file = f"{base}.meta.json"
+                        save_meta_json(align_data, meta_file, output_path)
+                        word_count = len(align_data.get("words", []))
+                        print(f"Generated metadata: {meta_file} ({word_count} words)")
+
+                    if srt:
+                        srt_file = f"{base}.srt"
+                        save_srt(align_data, srt_file)
+                        print(f"Generated subtitles: {srt_file}")
+                except Exception as e:
+                    sys.stderr.write(f"Alignment warning: Could not generate timestamps: {e}\n")
     except urllib.error.HTTPError as e:
         sys.stderr.write(f"HTTP Error {e.code}: {e.read().decode('utf-8', errors='ignore')}\n")
         sys.exit(1)
@@ -92,6 +115,8 @@ def main():
     parser.add_argument("--sample-rate", "-r", type=int, default=48000, choices=[8000, 16000, 24000, 48000], help="Sample rate in Hz")
     parser.add_argument("--format", "-f", default="wav", choices=["wav", "pcm"], help="Audio format")
     parser.add_argument("--url", default=DEFAULT_API_URL, help="Custom API endpoint URL")
+    parser.add_argument("--timestamps", action="store_true", help="Extract word-level timestamps to <out>.meta.json (requires GROQ_API_KEY)")
+    parser.add_argument("--srt", action="store_true", help="Generate <out>.srt subtitle file (requires GROQ_API_KEY)")
 
     args = parser.parse_args()
     synthesize(
@@ -101,6 +126,8 @@ def main():
         sample_rate=args.sample_rate,
         response_format=args.format,
         api_url=args.url,
+        timestamps=args.timestamps,
+        srt=args.srt,
     )
 
 

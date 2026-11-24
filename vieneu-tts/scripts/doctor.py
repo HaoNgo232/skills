@@ -102,6 +102,21 @@ def run_doctor(auto_setup: bool = False):
     api_online = bool(api.get("status") == "ok")
     print(f"[{'PASS' if api_online else 'FAIL'}] HTTP API (:8000): {'Online' if api_online else 'Offline'}")
 
+    # 5. Optional Alignment / Timestamps check
+    try:
+        from align import find_groq_key
+        groq_key = find_groq_key()
+    except Exception:
+        groq_key = None
+
+    if groq_key:
+        print("[OPTIONAL: ENABLED] Groq Whisper Alignment (Word-level timestamps for video)")
+        print(" -> Enabled: '--timestamps' generates .meta.json and .srt for Remotion/video pipelines.")
+    else:
+        print("[OPTIONAL: DISABLED] Groq Whisper Alignment (Word-level timestamps for video)")
+        print(" -> Offline TTS & Voice Cloning work 100% without keys.")
+        print(" -> To enable word-level timestamps: Set GROQ_API_KEY in ~/.agents/.env")
+
     if api_online:
         print("\nAll systems operational! VieNeu-TTS is ready to synthesize.")
         return True
