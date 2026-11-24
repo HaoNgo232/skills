@@ -2,7 +2,7 @@
 name: vieneu-tts
 description: >
   Offline Vietnamese text-to-speech (TTS) and instant voice cloning using VieNeu-TTS v3 Turbo.
-  Use when synthesizing Vietnamese speech, dubbing, generating audio with emotion tags (e.g. [cười], [thở dài]),
+  Use when synthesizing Vietnamese speech, dubbing, generating audio with emotion tags (e.g. [cười], [thở dài], [hắng giọng]),
   cloning a voice from an audio reference clip, or calling local OpenAI-compatible speech endpoints.
 argument-hint: "[--text <string>] [--voice <name>] [--out <path>]"
 license: Apache-2.0
@@ -15,17 +15,17 @@ On-device Vietnamese speech synthesis engine running via Docker with an OpenAI-c
 - **Upstream Repository:** [https://github.com/pnnbao97/VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS)
 - **Local Service URL:** `http://localhost:8000/v1`
 
-### Disclosed References (Tra cứu chi tiết khi cần)
-Để tối ưu context load, tài liệu chi tiết được tách thành các file tham chiếu riêng:
-- **[Voice Catalog & Ma trận chọn giọng đọc](references/voice-catalog.md):** Danh mục 25 giọng đọc phân loại theo Vùng miền (Bắc/Trung/Nam), Giới tính (Nam/Nữ) và Phong cách (Tin tức, Kể chuyện/Audiobook, Trò chuyện đời thường).
-- **[Full API Reference Specification](references/api-reference.md):** Đặc tả toàn bộ tham số API nâng cao (`stream_format: "sse"`, `temperature`, `top_k`, `top_p`, `repetition_penalty`, mã lỗi HTTP, header kết quả).
-- **Tra cứu giọng đọc động:** `python ~/.agents/skills/vieneu-tts/scripts/manage.py voices`
+### Disclosed References
+To optimize context load, detailed references are split into dedicated companion files:
+- **[Voice Catalog & Selection Matrix](references/voice-catalog.md):** Directory of 25 built-in voices categorized by Region (Northern, Central, Southern), Gender (Male, Female), and Speaking Style (News broadcast, Storytelling/Audiobook, Natural conversation).
+- **[Full API Reference Specification](references/api-reference.md):** Complete specification of advanced API parameters (`stream_format: "sse"`, `temperature`, `top_k`, `top_p`, `repetition_penalty`, HTTP error codes, and response headers).
+- **Dynamic Voice Discovery:** `python ~/.agents/skills/vieneu-tts/scripts/manage.py voices`
 
 ---
 
 ## 1. System Doctor & Initial Setup (Self-Healing)
 
-To avoid token waste, agents do **not** run hardware benchmarks on every call. Use `doctor.py` only during initial setup or when troubleshooting an offline service:
+To avoid token waste, agents do **not** run hardware benchmarks on routine calls. Use `doctor.py` only during initial setup or when troubleshooting an offline service:
 
 ```bash
 # Diagnostic check (Docker status, hardware, container state, API health)
@@ -69,7 +69,7 @@ docker inspect -f '{{.State.Health.Status}}' vieneu-tts-api-cpu
 ```
 
 > [!NOTE]
-> When the service is first started after host reboot, loading the ONNX graphs and warming up takes ~10–15 seconds. Once initialized, healthcheck responds `200 OK`.
+> When the service is first started after host reboot, loading the ONNX graphs and warming up takes ~10–15 seconds. Once initialized, the healthcheck responds with `200 OK`.
 
 ---
 
@@ -88,7 +88,7 @@ python ~/.agents/skills/vieneu-tts/scripts/tts.py \
   --voice "Hải Đăng" \
   --out speech_haidang.wav
 
-# Custom sample rate (e.g. 24kHz for telephony / lightweight usage)
+# Custom sample rate (e.g. 24kHz for telephony or lightweight usage)
 python ~/.agents/skills/vieneu-tts/scripts/tts.py --text "Kiểm tra âm thanh." --sample-rate 24000 --out sample_24k.wav
 ```
 
@@ -108,17 +108,18 @@ curl -X POST http://localhost:8000/v1/audio/speech \
 ```
 
 #### Supported Emotion & Style Tags
-VieNeu-TTS v3 Turbo hỗ trợ chính xác **3 tag cảm xúc / phi ngôn từ** (ánh xạ vào phoneme stream đặc biệt):
-- `[cười]` (hoặc `[chuckle]`): Chèn tiếng cười / nét vui vẻ.
-- `[thở dài]` (hoặc `[sigh]`): Chèn tiếng thở dài.
-- `[hắng giọng]` (hoặc `[clear throat]`): Chèn tiếng hắng giọng / đằng hắng.
+VieNeu-TTS v3 Turbo natively supports **exactly 3 emotion/non-verbal tags** embedded into special phoneme tokens:
+- `[cười]` (or `[chuckle]`): Inserts laughter / cheerful tone.
+- `[thở dài]` (or `[sigh]`): Inserts a sigh / weary tone.
+- `[hắng giọng]` (or `[clear throat]`): Inserts throat clearing.
 
-*(Lưu ý: Các tag khác như `[thì thầm]`, `[ngập ngừng]` không được hỗ trợ và sẽ bị đọc thành lời thoại thường).*
+> [!WARNING]
+> Unrecognized tags (such as `[thì thầm]` or `[ngập ngừng]`) are not supported tokens and will be read out loud as literal text.
 
-Ngoài ra, phong cách đọc được quy định theo từng giọng (`style_labels`):
-- `tu_nhien`: Phong cách tự nhiên đời thường (Hải Đăng, Mai Anh...).
-- `tin_tuc`: Phong cách phát thanh viên / bản tin (Thùy Dung, Minh Đức...).
-- `doc_truyen`: Phong cách kể chuyện, đọc audio book (Mỹ Duyên, Quỳnh Anh...).
+Speaking styles are tied to preset voice identities (`style_labels`):
+- `tu_nhien`: Natural everyday speech (e.g. Hải Đăng, Mai Anh).
+- `tin_tuc`: Formal broadcast / news anchor style (e.g. Thùy Dung, Minh Đức).
+- `doc_truyen`: Expressive storytelling / audiobook narration (e.g. Mỹ Duyên, Quỳnh Anh).
 
 ---
 
@@ -131,7 +132,7 @@ Enroll a reference audio clip (3–8 seconds) under a custom voice name. Once en
 python ~/.agents/skills/vieneu-tts/scripts/clone_voice.py \
   --name "MyCustomVoice" \
   --file "/path/to/reference_clip.wav" \
-  --description "Giọng mẫu nhân bản từ audio ngắn"
+  --description "Voice clone demo from short reference clip"
 ```
 
 ### Using HTTP API (`POST /v1/voices`)
@@ -149,7 +150,7 @@ curl -X POST http://localhost:8000/v1/voices \
 
 - **CPU Architecture:** Intel Core i7-10750H (Comet Lake, AVX2).
 - **Precision:** Strictly **`fp32`** (`VIENEU_PRECISION=fp32`).
-  - *Critical:* This CPU lacks VNNI (AVX512_VNNI / AVX_VNNI). Using `int8` precision will saturate the acoustic decoder and produce distorted/garbled speech.
+  - *Critical:* This CPU lacks VNNI (AVX512_VNNI / AVX_VNNI). Using `int8` precision will saturate the acoustic decoder and produce distorted or garbled speech.
 - **Concurrency Gate:** `VIENEU_MAX_STREAMS=1`.
   - On CPU, streams run sequentially to maintain Real-Time Factor (RTF ~1.5–1.8, TTFA ~560ms).
   - Queue depth: 4 requests (`VIENEU_QUEUE=4`). Excess requests return `429 Retry-After`.
