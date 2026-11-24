@@ -48,6 +48,9 @@ Generates TikTok, Facebook Reels and YouTube Shorts performance reports as detai
 ### [ux-workflow-and-interaction-auditor](./ux-workflow-and-interaction-auditor/SKILL.md)
 UX workflow and interaction audit: detect clunky workflows, redundant clicks (excise tasks), attention fragmentation, missing UI states, cognitive overload, and form friction.
 
+### [vieneu-tts](./vieneu-tts/SKILL.md)
+Offline Vietnamese text-to-speech (TTS) and instant voice cloning using VieNeu-TTS v3 Turbo via Docker, with standard OpenAI-compatible HTTP endpoint.
+
 
 
 
