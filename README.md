@@ -30,8 +30,8 @@ Generates Vietnamese or multilingual voiceover using Google Gemini TTS with Groq
 ### [hao-voice](./hao-voice/SKILL.md)
 Rewrites text into Hao's authentic, direct, and pragmatic human voice without AI buzzwords.
 
-### [orchestrator](./orchestrator/SKILL.md)
-Coordinates complex multi-file tasks by planning, classifying dependencies into execution waves, and delegating subtasks to specialized subagents instead of direct ad-hoc code edits.
+### [multitask-orchestrator](./multitask-orchestrator/SKILL.md)
+Portable multitask coordination doctrine: pushes substantial work to background subagents, keeps the foreground for coordination, splits only for genuinely independent workstreams, and never redoes delegated work.
 
 ### [read-documents](./read-documents/SKILL.md)
 Reads bulky or non-plain-text files (PDF, Word, PowerPoint, Excel, EPUB, images, audio, ZIP) by converting them to Markdown with Microsoft MarkItDown before reading.
