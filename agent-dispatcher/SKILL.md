@@ -1,10 +1,6 @@
 ---
 name: agent-dispatcher
-description: >-
-  Dispatch coding tasks EXCLUSIVELY to external AI coding agent CLIs (Cline CLI, OpenCode)
-  to offload quota and preserve the main agent's context window. Strictly forbids invoking
-  internal subagents or self-CLI for offloaded tasks. Use whenever the user wants to delegate
-  coding work to Cline, OpenCode, or other external CLI agents.
+description: "Dispatch coding tasks exclusively to external AI coding CLIs (Cline, OpenCode). Use when offloading coding work to preserve main-agent quota and context."
 ---
 
 # Agent Dispatcher Skill

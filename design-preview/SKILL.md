@@ -1,6 +1,6 @@
 ---
 name: design-preview
-description: Publish HTML designs to a link reviewers open on a phone. Checks gh auth, finds the project's existing preview repo instead of creating one, pushes each round into its own folder so old versions stay intact, and stops to ask when the repo is ambiguous. Use when the user says "gửi design cho sếp/khách xem", "xuất link review design", "deploy design preview", "share the designs".
+description: "Publish HTML designs to a mobile-friendly GitHub Pages review link. Use when sharing or deploying design previews for stakeholder review."
 ---
 
 # Design preview

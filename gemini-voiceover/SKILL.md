@@ -1,10 +1,6 @@
 ---
 name: gemini-voiceover
-description: >
-  Generate Vietnamese or multilingual voiceover using Google Gemini TTS with Groq Whisper
-  word-level timestamps. Can run standalone in any directory (direct text or file input)
-  or in HyperFrames projects (<project>/audio_request.json -> audio_meta.json).
-  Supports per-line delivery style, line regeneration (--only), and global/local .env setup.
+description: "Generate multilingual voiceover with Google Gemini TTS and Groq Whisper word timestamps. Use when producing narration standalone or for HyperFrames videos."
 argument-hint: "[--text <string> | --file <path> | --project <dir>]"
 license: MIT
 ---

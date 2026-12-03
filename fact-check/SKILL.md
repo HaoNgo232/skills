@@ -1,6 +1,6 @@
 ---
 name: fact-check
-description: Verify figures, dates, names, metrics, and claims in documents, presentations, or text against independent sources. Use when asked to fact-check, verify claims or statistics, check data accuracy, detect discrepancies, or audit facts before publishing ("fact-check", "kiểm chứng", "check thông tin", "xác minh số liệu").
+description: "Verify figures, dates, names, and claims against independent sources. Use when fact-checking documents, presentations, or data before publishing."
 metadata:
   version: 2.0.0
   source: https://github.com/genspark-ai/genoffice
