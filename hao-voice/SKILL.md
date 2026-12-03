@@ -1,6 +1,6 @@
 ---
 name: hao-voice
-description: Audit, rewrite, or compose text across any topic in Hao's authentic, direct voice. Use when checking any text for AI clichés, converting AI drafts into unpadded Vietnamese, or drafting analytical explanations, decision notes, and punchy arguments across any technical, business, or general subject.
+description: "Audit, rewrite, or draft text in Hao's direct, unpadded voice. Use when removing AI cliches or writing pragmatic Vietnamese prose."
 ---
 
 # Hao's Authentic Voice (`hao-voice`)

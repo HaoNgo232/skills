@@ -1,12 +1,6 @@
 ---
 name: multitask-orchestrator
-description: >
-  Coordinator mode for agents that can run background subagents. Use when a
-  request is multi-step or delegatable, when substantial work should move off
-  the foreground, when independent workstreams can run in parallel, or when a
-  task is at risk of over-decomposition. Pushes real work to asynchronous
-  workers, keeps the foreground free for coordination, and never redoes
-  delegated work.
+description: "Coordinator mode for delegating independent workstreams to background subagents. Use when a multi-step task benefits from parallel asynchronous execution without foreground bloat."
 ---
 
 # Multitask Orchestrator

@@ -1,6 +1,6 @@
 ---
 name: search-assets
-description: Tìm và tải ảnh/video stock bản quyền (Pexels, Pixabay, Unsplash) hoặc ảnh tư liệu lịch sử/nhân vật/sự kiện (Wikimedia Commons), tự động tiền xử lý tỉ lệ dọc 9:16 và thumbnail mờ.
+description: "Search and download stock media (Pexels, Pixabay, Unsplash) or historical archive images (Wikimedia Commons). Use when sourcing 9:16 vertical video assets."
 argument-hint: "[stock --type <photo|video> --query <string> | historical --search <string> | setup]"
 license: MIT
 ---

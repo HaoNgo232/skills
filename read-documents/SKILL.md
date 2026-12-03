@@ -1,6 +1,6 @@
 ---
 name: read-documents
-description: Read the content of bulky or non-plain-text files — PDF, Word (docx), PowerPoint (pptx), Excel (xlsx/xls), EPub, Outlook (msg), images, audio, ZIP archives — by converting them to Markdown with Microsoft MarkItDown first. Use whenever the user asks to read, open, summarize, extract, quote or analyze a document file ("đọc file này", "trích xuất nội dung tài liệu", "tóm tắt cái PDF/deck bảng tính này", "file Word này nói gì"), especially when the file is binary, zipped XML, too large, or too bulky for the native file reader. Do not use for plain-text files (txt, md, source code, small csv/json/html) — read those natively.
+description: "Convert and read binary or bulky documents (PDF, Office, EPUB, images, audio, ZIP) via MarkItDown. Use when inspecting non-plain-text files."
 ---
 
 # read-documents — convert any document to Markdown, then read it
