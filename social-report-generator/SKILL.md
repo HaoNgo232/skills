@@ -1,6 +1,6 @@
 ---
 name: social-report-generator
-description: Tạo báo cáo hiệu suất mạng xã hội (TikTok, Facebook Reels, YouTube Shorts) dạng chi tiết hoặc tổng quan tăng trưởng, xuất HTML/PDF khổ A4 theo giao diện Kami với font Times New Roman, có mục khuyến nghị hướng đi dựa trên số liệu. Dùng khi người dùng cần báo cáo social, báo cáo nghiệm thu, báo cáo tổng quan/tăng trưởng, tổng hợp lượt xem và người theo dõi từ file export TikTok Studio, Meta Business Suite, YouTube; hoặc cần tự động hóa việc lập báo cáo theo config.
+description: "Generate A4 HTML/PDF performance reports for TikTok, Facebook Reels, and YouTube Shorts. Use when summarizing social analytics exports or building growth reports."
 ---
 
 # Social Report Generator

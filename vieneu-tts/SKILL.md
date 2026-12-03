@@ -1,10 +1,6 @@
 ---
 name: vieneu-tts
-description: >
-  Offline Vietnamese text-to-speech (TTS) and instant voice cloning using VieNeu-TTS v3 Turbo.
-  Use when synthesizing Vietnamese speech, dubbing, generating audio with emotion tags (e.g. [cười], [thở dài], [hắng giọng]),
-  cloning a voice from an audio reference clip, calling local OpenAI-compatible speech endpoints,
-  or generating word-level timestamps and SRT subtitles for programmatic video (Remotion/HyperFrames).
+description: "Offline Vietnamese TTS and voice cloning with VieNeu-TTS v3 Turbo. Use when synthesizing local Vietnamese speech, cloning voices, or generating word timestamps and SRTs."
 argument-hint: "[--text <string>] [--voice <name>] [--out <path>] [--timestamps] [--srt]"
 license: Apache-2.0
 ---

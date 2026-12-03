@@ -1,6 +1,6 @@
 ---
 name: skill-eval
-description: Chạy và chấm eval cho bất kỳ skill nào (harness kiểm chất lượng skill). Dùng khi người dùng nói "chạy eval cho skill X", "test skill này", "skill có pass không", "chấm eval", "so sánh trước/sau khi sửa skill", hoặc khi cần kiểm đầu ra của một skill trước khi giao. Skill này tách người làm khỏi người chấm, bắt buộc bằng chứng, và mặc định không tốn credit. Không dùng để tạo skill mới — việc đó thuộc skill-creator.
+description: "Run and grade independent evals for agent skills. Use when testing skill output quality, comparing before/after edits, or checking for regressions."
 argument-hint: "<đường-dẫn-skill> [eval-id...] [--full] [--baseline]"
 ---
 
