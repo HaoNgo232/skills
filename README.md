@@ -40,11 +40,11 @@ Verifies claims, news, and statements against primary sources with a structured 
 npx skills add HaoNgo232/skills --skill fact-check
 ```
 
-### [gemini-voiceover](./gemini-voiceover/SKILL.md)
-Generates Vietnamese or multilingual voiceover using Google Gemini TTS with Groq Whisper word-level timestamps, running standalone or in HyperFrames projects.
+### [voiceover](./voiceover/SKILL.md)
+Generate Vietnamese/multilingual voiceover via 9Router TTS and Whisper STT timestamps for scripts, TVCs, or HyperFrames. Clarifies model, voice, and STT mode by context.
 
 ```bash
-npx skills add HaoNgo232/skills --skill gemini-voiceover
+npx skills add HaoNgo232/skills --skill voiceover
 ```
 
 ### [hao-voice](./hao-voice/SKILL.md)

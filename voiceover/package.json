@@ -1,0 +1,13 @@
+{
+  "name": "voiceover",
+  "version": "1.0.0",
+  "description": "Standalone & HyperFrames voiceover via 9Router TTS + STT word timestamps",
+  "type": "module",
+  "bin": {
+    "voiceover": "./scripts/voiceover.mjs"
+  },
+  "scripts": {
+    "start": "node ./scripts/voiceover.mjs"
+  },
+  "license": "MIT"
+}

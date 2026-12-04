@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// tts-gemini-groq.mjs — Gemini TTS + Groq word timestamps.
+// voiceover.mjs — 9Router TTS + 9Router STT word timestamps.
 // Supports both standalone usage (any directory, direct text/file input)
 // and HyperFrames audio engine project workflows (<project>/audio_request.json).
 //
 // Standalone:
-//   node tts-gemini-groq.mjs --text "Xin chào" --out output.wav
-//   node tts-gemini-groq.mjs --file script.txt --out-dir ./audio
+//   node voiceover.mjs --text "Xin chào" --out output.wav
+//   node voiceover.mjs --file script.txt --voice-dir ./voices
 //
 // Project mode:
-//   node tts-gemini-groq.mjs --project path/to/project [flags]
+//   node voiceover.mjs --project path/to/project [flags]
 //
 // Run with --help for all options.
 
@@ -28,23 +28,23 @@ const flag = (name, def) => {
 };
 const has = (name) => argv.includes(`--${name}`);
 const die = (msg) => {
-  console.error(`✗ tts-gemini-groq: ${msg}`);
+  console.error(`✗ voiceover: ${msg}`);
   process.exit(1);
 };
 const r3 = (x) => Number(x.toFixed(3));
 
-const HELP = `tts-gemini-groq — Gemini voice, Groq word timings, standalone & engine-shaped metadata
+const HELP = `voiceover — 9Router TTS + STT word timings, standalone & HyperFrames metadata
 
 Usage:
   # Standalone text:
-  node tts-gemini-groq.mjs --text "Xin chào các bạn." --out speech.wav
-  node tts-gemini-groq.mjs --text "Dòng 1\\nDòng 2" --voice-dir ./dist
+  node voiceover.mjs --text "Xin chào các bạn." --out speech.wav
+  node voiceover.mjs --text "Dòng 1\\nDòng 2" --voice-dir ./dist
 
   # Standalone file:
-  node tts-gemini-groq.mjs --file script.txt --voice-dir ./voices
+  node voiceover.mjs --file script.txt --voice-dir ./voices
 
   # HyperFrames / Project mode:
-  node tts-gemini-groq.mjs --project <dir> [flags]
+  node voiceover.mjs --project <dir> [flags]
 
 Flags:
   --text <string>     direct text to synthesize (single or multi-line)
@@ -56,23 +56,24 @@ Flags:
   --env <path>        path to explicit .env file to load
   --only 01,03        regenerate only these IDs; preserve others
   --force             re-synthesize even if destination wav already exists
-  --voice <id>        override voice (default: Kore, Achird, Aoede, Puck, Charon, Fenrir)
-  --tts-model <id>    override model (default: gemini-3.8-flash-tts)
-  --lang <code>       Groq STT language code (default: vi)
-  --style <text>      delivery style instruction for speech
-  --provider gemini   accepted; Gemini is the primary engine
+  --model <id>        9Router TTS model/voice ID (required unless in audio_request.json)
+  --tts-model <id>    alias for --model
+  --voice <id>        override voice (e.g. JBFqnCBsd6RMkjVDRZzb, or full provider/voice ID)
+  --stt-model <id>    9Router STT model ID (required unless --no-stt or in audio_request.json)
+  --lang <code>       STT language code (default: vi)
+  --no-stt            skip STT transcription (audio + duration only, words: [])
   -h, --help          show this help message
 
 Environment:
-  GEMINI_API_KEY (or GOOGLE_API_KEY), GROQ_API_KEY, GEMINI_TTS_VOICE,
-  GROQ_STT_MODEL, TTS_CONCURRENCY
+  NINEROUTER_URL (default: http://localhost:20128), NINEROUTER_KEY (optional),
+  NINEROUTER_TTS_MODEL, NINEROUTER_STT_MODEL, TTS_CONCURRENCY
 
   Loaded automatically from:
   1. Process environment (OS variables)
   2. --env <path>
   3. .env in current/parent directories (up to 6 levels)
-  4. Skill-level .env (.agents/skills/gemini-voiceover/.env)
-  5. Global user .env (~/.agents/.env, ~/.gemini-voiceover/.env, ~/.env)
+  4. Skill-level .env (.agents/skills/voiceover/.env)
+  5. Global user .env (~/.agents/.env, ~/.voiceover/.env, ~/.gemini-voiceover/.env, ~/.env)
 
 Exit: 0 when successful; 1 on failure.`;
 
@@ -112,7 +113,6 @@ function loadEnv(startDir, customEnv) {
     parseEnvFile(path.resolve(customEnv));
   }
 
-  // Walk up from target directory
   let dir = path.resolve(startDir);
   for (let i = 0; i < 6; i++) {
     parseEnvFile(path.join(dir, '.env'));
@@ -121,7 +121,6 @@ function loadEnv(startDir, customEnv) {
     dir = parent;
   }
 
-  // Walk up from current working directory if different
   let cwd = process.cwd();
   if (cwd !== startDir) {
     for (let i = 0; i < 6; i++) {
@@ -132,14 +131,13 @@ function loadEnv(startDir, customEnv) {
     }
   }
 
-  // Check skill directory .env
   const skillDir = path.resolve(__dirname, '..');
   parseEnvFile(path.join(skillDir, '.env'));
 
-  // Global user configs
   const home = os.homedir();
   if (home) {
     parseEnvFile(path.join(home, '.agents', '.env'));
+    parseEnvFile(path.join(home, '.voiceover', '.env'));
     parseEnvFile(path.join(home, '.gemini-voiceover', '.env'));
     parseEnvFile(path.join(home, '.gemini', '.env'));
     parseEnvFile(path.join(home, '.env'));
@@ -158,19 +156,13 @@ const customRequest = flag('request', null);
 const customOut = flag('out', null);
 
 let request = {
-  provider: 'gemini',
   lang: flag('lang', 'vi'),
-  tts_model: flag('tts-model', 'gemini-3.8-flash-tts'),
-  voice: flag('voice', process.env.GEMINI_TTS_VOICE || 'Kore'),
-  style: flag('style', undefined),
   lines: [],
 };
 
-let isStandaloneText = false;
 let singleWavOut = null;
 
 if (textArg !== null) {
-  isStandaloneText = true;
   const rawLines = textArg
     .split(/\r?\n|\\n/)
     .map((s) => s.trim())
@@ -178,7 +170,6 @@ if (textArg !== null) {
   request.lines = rawLines.map((t, idx) => ({
     id: String(idx + 1).padStart(2, '0'),
     text: t,
-    style: flag('style', undefined),
   }));
 
   if (customOut && customOut.toLowerCase().endsWith('.wav') && request.lines.length === 1) {
@@ -196,7 +187,7 @@ if (textArg !== null) {
         request.lines = parsed.map((item, idx) =>
           typeof item === 'string'
             ? { id: String(idx + 1).padStart(2, '0'), text: item }
-            : { id: String(item.id || idx + 1).padStart(2, '0'), text: item.text, style: item.style },
+            : { id: String(item.id || idx + 1).padStart(2, '0'), text: item.text, model: item.model, voice: item.voice },
         );
       } else if (typeof parsed === 'object') {
         request = { ...request, ...parsed };
@@ -205,7 +196,6 @@ if (textArg !== null) {
       die(`failed to parse JSON file ${fileAbs}: ${e.message}`);
     }
   } else {
-    // Plain text lines
     const rawLines = content
       .split(/\r?\n/)
       .map((s) => s.trim())
@@ -213,11 +203,9 @@ if (textArg !== null) {
     request.lines = rawLines.map((t, idx) => ({
       id: String(idx + 1).padStart(2, '0'),
       text: t,
-      style: flag('style', undefined),
     }));
   }
 } else {
-  // Project request mode
   const requestPath = path.resolve(customRequest || path.join(projectDir, 'audio_request.json'));
   if (fs.existsSync(requestPath)) {
     try {
@@ -239,20 +227,18 @@ let voiceDir;
 if (singleWavOut) {
   outPath = path.join(path.dirname(singleWavOut), `${path.parse(singleWavOut).name}_meta.json`);
   voiceDir = path.dirname(singleWavOut);
-} else {
-  if (customOut) {
-    const resolvedOut = path.resolve(customOut);
-    if (resolvedOut.toLowerCase().endsWith('.json')) {
-      outPath = resolvedOut;
-      voiceDir = path.resolve(flag('voice-dir', path.join(path.dirname(resolvedOut), 'assets/voice')));
-    } else {
-      outPath = path.join(resolvedOut, 'audio_meta.json');
-      voiceDir = path.resolve(flag('voice-dir', path.join(resolvedOut, 'assets/voice')));
-    }
+} else if (customOut) {
+  const resolvedOut = path.resolve(customOut);
+  if (resolvedOut.toLowerCase().endsWith('.json')) {
+    outPath = resolvedOut;
+    voiceDir = path.resolve(flag('voice-dir', path.join(path.dirname(resolvedOut), 'assets/voice')));
   } else {
-    outPath = path.resolve(path.join(projectDir, 'audio_meta.json'));
-    voiceDir = path.resolve(projectDir, flag('voice-dir', 'assets/voice'));
+    outPath = path.join(resolvedOut, 'audio_meta.json');
+    voiceDir = path.resolve(flag('voice-dir', path.join(resolvedOut, 'assets/voice')));
   }
+} else {
+  outPath = path.resolve(path.join(projectDir, 'audio_meta.json'));
+  voiceDir = path.resolve(projectDir, flag('voice-dir', 'assets/voice'));
 }
 
 if (flag('voice-dir', null)) {
@@ -261,34 +247,49 @@ if (flag('voice-dir', null)) {
 
 const onlyIds = new Set(flag('only', '').split(',').map((s) => s.trim()).filter(Boolean));
 const force = has('force');
+const noStt = has('no-stt');
 const concurrency = Math.max(1, Number(process.env.TTS_CONCURRENCY) || 2);
 
-const provider = flag('provider', request.provider || 'gemini');
-if (provider !== 'gemini' && provider !== 'auto') {
-  die(`this script is Gemini-only; got provider "${provider}"`);
-}
-
+const ninerouterUrl = (process.env.NINEROUTER_URL || 'http://localhost:20128').replace(/\/+$/, '');
+const ninerouterKey = process.env.NINEROUTER_KEY || '';
+const groqKey = (process.env.GROQ_API_KEY || '').split(',')[0].trim();
+const groqDirectModel = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
 const lang = flag('lang', request.lang || 'vi');
-const model = flag('tts-model', request.tts_model || 'gemini-3.8-flash-tts');
-const voice = flag('voice', request.voice || process.env.GEMINI_TTS_VOICE || 'Kore');
-const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-const groqKey = process.env.GROQ_API_KEY;
-const groqModel = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
+const sttModel = flag('stt-model', request.stt_model || process.env.NINEROUTER_STT_MODEL || null);
 
-if (!geminiKey) {
+if (!noStt && !sttModel) {
   die(
-    'GEMINI_API_KEY (or GOOGLE_API_KEY) is not set.\n' +
-    '  Set it in environment or in a .env file:\n' +
-    '  - Project .env: ./.env\n' +
-    '  - Global .env: ~/.agents/.env or ~/.gemini-voiceover/.env',
+    'STT mode is required (no default). Pass --stt-model <id> (e.g. groq/whisper-large-v3-turbo) or --no-stt.',
   );
 }
-if (!groqKey) {
+if (!noStt && /^(?:el|elevenlabs)\//i.test(sttModel)) {
+  die(`ElevenLabs (${sttModel}) is reserved for TTS only; use a Whisper STT model (e.g. groq/whisper-large-v3-turbo) or --no-stt`);
+}
+
+function resolveTtsModel(baseModel, voiceOverride) {
+  if (!voiceOverride) return baseModel;
+  if (voiceOverride.includes('/')) return voiceOverride;
+  const parts = baseModel.split('/');
+  if (parts.length === 2 && !baseModel.startsWith('edge-tts/') && !baseModel.startsWith('google-tts/')) {
+    return `${baseModel}/${voiceOverride}`;
+  }
+  return `${parts[0]}/${voiceOverride}`;
+}
+
+const baseTtsModel = flag(
+  'model',
+  flag('tts-model', request.tts_model || request.model || process.env.NINEROUTER_TTS_MODEL || null),
+);
+const defaultVoice = flag('voice', request.voice || null);
+const ttsModel = baseTtsModel
+  ? resolveTtsModel(baseTtsModel, defaultVoice)
+  : defaultVoice && defaultVoice.includes('/')
+    ? defaultVoice
+    : null;
+
+if (!ttsModel) {
   die(
-    'GROQ_API_KEY is not set.\n' +
-    '  Set it in environment or in a .env file:\n' +
-    '  - Project .env: ./.env\n' +
-    '  - Global .env: ~/.agents/.env or ~/.gemini-voiceover/.env',
+    `TTS model is required (no default). Pass --model <provider/model> (or set tts_model in audio_request.json).\n  Discover models: ${ninerouterUrl}/v1/models/tts`,
   );
 }
 
@@ -300,30 +301,7 @@ const lines = onlyIds.size
   : allLines;
 if (!lines.length) die('no lines to synthesize (check "lines" and --only)');
 
-// ── Gemini TTS API ───────────────────────────────────────────────────────────
-const PCM_RATE = /(?:^|;\s*)rate=(\d+)/i;
-
-function pcmToWav(pcm, mime) {
-  const rate = Number(PCM_RATE.exec(mime)?.[1]);
-  if (!Number.isInteger(rate) || rate < 8000 || rate > 96000 || pcm.length % 2) {
-    throw new Error(`unsupported Gemini PCM format (${mime})`);
-  }
-  const h = Buffer.alloc(44);
-  h.write('RIFF');
-  h.writeUInt32LE(36 + pcm.length, 4);
-  h.write('WAVEfmt ', 8);
-  h.writeUInt32LE(16, 16);
-  h.writeUInt16LE(1, 20);
-  h.writeUInt16LE(1, 22);
-  h.writeUInt32LE(rate, 24);
-  h.writeUInt32LE(rate * 2, 28);
-  h.writeUInt16LE(2, 32);
-  h.writeUInt16LE(16, 34);
-  h.write('data', 36);
-  h.writeUInt32LE(pcm.length, 40);
-  return Buffer.concat([h, pcm]);
-}
-
+// ── Retry Helper ─────────────────────────────────────────────────────────────
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MAX_RETRY_WAIT_MS = 60_000;
 
@@ -345,65 +323,84 @@ async function withRetry(label, fn, attempts = 4) {
   throw last;
 }
 
-async function synthesizeGemini({ text, style, outAbs }) {
-  const modern = model.startsWith('gemini-3.8-');
-  const content = { type: 'text', text };
-  if (modern) {
-    if (style) content.annotations = [{ type: 'speech_metadata', style }];
-  } else if (style) {
-    content.text = `Read the following text with this delivery: ${style}\n\n${text}`;
+function authHeaders(extra = {}) {
+  const headers = { ...extra };
+  if (ninerouterKey) headers.Authorization = `Bearer ${ninerouterKey}`;
+  return headers;
+}
+
+// ── Audio Conversion ─────────────────────────────────────────────────────────
+function convertToWav(rawBytes, contentType, outAbs) {
+  fs.mkdirSync(path.dirname(outAbs), { recursive: true });
+  const isWav =
+    /audio\/(?:x-)?wav/i.test(contentType) ||
+    (rawBytes.length >= 12 && rawBytes.subarray(0, 4).toString('ascii') === 'RIFF');
+
+  if (isWav) {
+    fs.writeFileSync(outAbs, rawBytes);
+    return;
   }
 
-  const body = JSON.stringify({
-    model,
-    input: [{ type: 'user_input', content: [content] }],
-    response_format: modern ? { type: 'audio', mime_type: 'audio/wav' } : { type: 'audio' },
-    generation_config: { speech_config: [{ voice }] },
-    store: false,
+  let ext = '.mp3';
+  if (/ogg/i.test(contentType)) ext = '.ogg';
+  else if (/flac/i.test(contentType)) ext = '.flac';
+  else if (/aac|mp4|m4a/i.test(contentType)) ext = '.m4a';
+
+  const tmpPath = `${outAbs}.${process.pid}.${Date.now()}.tmp${ext}`;
+  fs.writeFileSync(tmpPath, rawBytes);
+  try {
+    const r = spawnSync(
+      'ffmpeg',
+      ['-y', '-loglevel', 'error', '-i', tmpPath, '-acodec', 'pcm_s16le', outAbs],
+      { encoding: 'utf8' },
+    );
+    if (r.error) throw new Error(`ffmpeg failed to start: ${r.error.message}`);
+    if (r.status !== 0) throw new Error(`ffmpeg conversion failed: ${(r.stderr || '').trim()}`);
+  } finally {
+    if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+  }
+}
+
+// ── 9Router TTS API ──────────────────────────────────────────────────────────
+async function synthesize9Router({ text, modelId, outAbs }) {
+  const res = await fetch(`${ninerouterUrl}/v1/audio/speech`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    signal: AbortSignal.timeout(120_000),
+    body: JSON.stringify({ model: modelId, input: text }),
   });
 
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
-    signal: AbortSignal.timeout(120_000),
-    body,
-  });
-  const raw = await res.text();
   if (!res.ok) {
-    const err = new Error(`Gemini TTS HTTP ${res.status}: ${raw.slice(0, 300)}`);
+    const raw = await res.text();
+    const err = new Error(`9Router TTS HTTP ${res.status}: ${raw.slice(0, 300)}`);
     err.retryable = res.status === 429 || res.status >= 500;
     const ra = Number(res.headers.get('retry-after'));
     if (Number.isFinite(ra) && ra > 0) err.retryAfterMs = ra * 1000;
     throw err;
   }
 
-  const payload = JSON.parse(raw);
-  if (payload.status !== 'completed') {
-    throw new Error(`Gemini TTS did not complete (${payload.status ?? 'missing status'})`);
-  }
-  const audio = (payload.steps ?? [])
-    .filter((s) => s.type === 'model_output')
-    .flatMap((s) => s.content ?? [])
-    .filter((p) => p.type === 'audio');
-  if (audio.length !== 1 || !audio[0].data) {
-    throw new Error('Gemini TTS returned no single audio block');
-  }
-
-  let bytes = Buffer.from(audio[0].data, 'base64');
-  const mime = audio[0].mime_type ?? 'audio/wav';
-  if (/^audio\/l16(?:;|$)/i.test(mime)) bytes = pcmToWav(bytes, mime);
-  else if (mime !== 'audio/wav') throw new Error(`Gemini TTS returned unsupported format ${mime}`);
-
-  fs.mkdirSync(path.dirname(outAbs), { recursive: true });
-  fs.writeFileSync(outAbs, bytes);
+  const contentType = res.headers.get('content-type') || '';
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (!bytes.length) throw new Error('9Router TTS returned empty audio');
+  convertToWav(bytes, contentType, outAbs);
 }
 
-// ── Groq STT Transcription ──────────────────────────────────────────────────
-async function groqWords(absPath) {
+// ── 9Router STT Transcription (with direct Groq fallback) ───────────────────
+function parseSttResponse(data) {
+  return {
+    duration: typeof data.duration === 'number' ? data.duration : null,
+    words: (data.words ?? [])
+      .filter((w) => typeof w.word === 'string' && isFinite(w.start) && isFinite(w.end))
+      .map((w) => ({ text: w.word.trim(), start: r3(w.start), end: r3(w.end) }))
+      .filter((w) => w.text),
+  };
+}
+
+async function transcribeDirectGroq(absPath) {
   const form = new FormData();
   form.append('file', new Blob([fs.readFileSync(absPath)], { type: 'audio/wav' }), path.basename(absPath));
-  form.append('model', groqModel);
-  form.append('language', lang);
+  form.append('model', groqDirectModel);
+  if (lang) form.append('language', lang);
   form.append('response_format', 'verbose_json');
   form.append('temperature', '0');
   form.append('timestamp_granularities[]', 'word');
@@ -415,22 +412,59 @@ async function groqWords(absPath) {
     signal: AbortSignal.timeout(120_000),
     body: form,
   });
+
   const raw = await res.text();
   if (!res.ok) {
-    const err = new Error(`Groq HTTP ${res.status}: ${raw.slice(0, 300)}`);
+    const err = new Error(`Groq STT HTTP ${res.status}: ${raw.slice(0, 300)}`);
     err.retryable = res.status === 429 || res.status >= 500;
     const ra = Number(res.headers.get('retry-after'));
     if (Number.isFinite(ra) && ra > 0) err.retryAfterMs = ra * 1000;
     throw err;
   }
-  const data = JSON.parse(raw);
-  return {
-    duration: typeof data.duration === 'number' ? data.duration : null,
-    words: (data.words ?? [])
-      .filter((w) => typeof w.word === 'string' && isFinite(w.start) && isFinite(w.end))
-      .map((w) => ({ text: w.word.trim(), start: r3(w.start), end: r3(w.end) }))
-      .filter((w) => w.text),
-  };
+  return parseSttResponse(JSON.parse(raw));
+}
+
+async function transcribe9Router(absPath) {
+  const form = new FormData();
+  form.append('file', new Blob([fs.readFileSync(absPath)], { type: 'audio/wav' }), path.basename(absPath));
+  form.append('model', sttModel);
+  if (lang) form.append('language', lang);
+  form.append('response_format', 'verbose_json');
+  form.append('temperature', '0');
+  form.append('timestamp_granularities[]', 'word');
+  form.append('timestamp_granularities[]', 'segment');
+
+  try {
+    const res = await fetch(`${ninerouterUrl}/v1/audio/transcriptions`, {
+      method: 'POST',
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(120_000),
+      body: form,
+    });
+
+    const raw = await res.text();
+    if (!res.ok) {
+      if (groqKey && (res.status === 400 || res.status === 404 || res.status === 422)) {
+        return await transcribeDirectGroq(absPath);
+      }
+      const err = new Error(`9Router STT HTTP ${res.status}: ${raw.slice(0, 300)}`);
+      err.retryable = res.status === 429 || res.status >= 500;
+      const ra = Number(res.headers.get('retry-after'));
+      if (Number.isFinite(ra) && ra > 0) err.retryAfterMs = ra * 1000;
+      throw err;
+    }
+
+    const parsed = parseSttResponse(JSON.parse(raw));
+    if (!parsed.words.length && groqKey) {
+      return await transcribeDirectGroq(absPath);
+    }
+    return parsed;
+  } catch (e) {
+    if (groqKey && e?.retryable === undefined) {
+      return await transcribeDirectGroq(absPath);
+    }
+    throw e;
+  }
 }
 
 // ── Duration Check ───────────────────────────────────────────────────────────
@@ -450,17 +484,25 @@ async function runLine(line) {
   const text = String(line.text).trim();
   const abs = singleWavOut ? singleWavOut : path.join(voiceDir, `${id}.wav`);
   const rel = path.relative(projectDir, abs).split(path.sep).join('/');
+  const lineModel = line.model || resolveTtsModel(ttsModel, line.voice);
 
   if (fs.existsSync(abs) && !force) {
     console.error(`  ♻ ${id}: reusing ${rel} (pass --force to regenerate)`);
   } else {
     await withRetry(`tts ${id}`, () =>
-      synthesizeGemini({ text, style: line.style ?? request.style, outAbs: abs }),
+      synthesize9Router({ text, modelId: lineModel, outAbs: abs }),
     );
     console.error(`  ♪ ${id}: ${rel}`);
   }
 
-  const { duration, words } = await withRetry(`stt ${id}`, () => groqWords(abs));
+  let duration = null;
+  let words = [];
+  if (!noStt) {
+    const stt = await withRetry(`stt ${id}`, () => transcribe9Router(abs));
+    duration = stt.duration;
+    words = stt.words;
+  }
+
   const dur = ffprobeDuration(abs) ?? duration;
   if (!dur) throw new Error(`could not read duration of ${rel}`);
 
@@ -492,7 +534,7 @@ async function mapWithConcurrency(items, limit, fn) {
 
 // ── Main Execution ───────────────────────────────────────────────────────────
 console.error(
-  `· tts: gemini · model ${model} · voice ${voice} · lang ${lang} · ${lines.length} line(s)`,
+  `· voiceover: 9router (${ninerouterUrl}) · tts ${ttsModel} · stt ${noStt ? 'off' : sttModel} · lang ${lang} · ${lines.length} line(s)`,
 );
 const results = await mapWithConcurrency(lines, concurrency, runLine);
 
@@ -538,8 +580,10 @@ const voices = order
 
 const meta = {
   ...prev,
-  tts_provider: 'gemini',
-  voice_id: voice,
+  tts_provider: '9router',
+  tts_model: ttsModel,
+  stt_model: noStt ? null : sttModel,
+  voice_id: ttsModel,
   voices,
   total_duration_s: r3(voices.reduce((a, v) => a + (v.duration_s || 0), 0)),
 };
