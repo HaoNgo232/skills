@@ -1,98 +1,60 @@
 ---
 name: search-assets
-description: "Search and download stock media (Pexels, Pixabay, Unsplash) or historical archive images (Wikimedia Commons). Use when sourcing 9:16 vertical video assets."
-argument-hint: "[stock --type <photo|video> --query <string> | historical --search <string> | setup]"
+description: Search, visually vet via preview, and download stock photos/videos (Pexels, Pixabay, Unsplash), historical/public-domain media (Wikimedia), or real-world product/news images via 9Router Web Search, with 9:16 crop and blur thumbnail preprocessing.
+argument-hint: "[stock | historical | web | setup]"
 license: MIT
 ---
 
 # Search Assets
 
-Bộ công cụ tìm kiếm, thẩm định thị giác và tiền xử lý tài nguyên media (ảnh stock, video stock 9:16, ảnh tư liệu lịch sử). Chạy độc lập trên toàn hệ thống hoặc tích hợp trong Remotion/HyperFrames.
+Multi-source media search, visual vetting, and preprocessing (photos, 1080x1920 vertical videos, `<name>_blur.jpg`) for video, Remotion, and HyperFrames pipelines.
 
----
+## 1. Source Routing by Context
 
-## 1. Setup & Environment
+| Need | Subcommand / Source | Notes |
+| --- | --- | --- |
+| **B-roll, lifestyle, nature, vertical video** | `stock` (Pexels, Pixabay, Unsplash) | Use `--queries "primary \| alt 1 \| alt 2"` for automatic fallback queries |
+| **Historical figures, events, science** | `historical` (Wikimedia Commons) | Free, no API key required |
+| **Specific products, app UIs, news, local landmarks** | `web` (9Router `/v1/search` + `/v1/web/fetch`) | Use when stock and Wikimedia lack the real-world asset |
 
-Kiểm tra trạng thái kết nối API và công cụ FFmpeg:
+Run `node ~/.agents/skills/search-assets/scripts/setup.mjs` to check API keys (`PEXELS_API_KEY`, `PIXABAY_API_KEY`, `UNSPLASH_ACCESS_KEY`, `NINEROUTER_URL`, `NINEROUTER_KEY`) and `ffmpeg`.
+
+## 2. Three-Step Vetting Workflow
+
+```
+[1. Search List (--queries / --search)] ──> [2. Visual Preview (--preview-dir)] ──> [3. Targeted Download]
+```
+
+### Step 1: Fetch candidates (with fallback queries)
+- **Stock:** pass pipe-separated English scene queries:
+  ```bash
+  node ~/.agents/skills/search-assets/scripts/search-stock-assets.mjs \
+    --type photo --orientation portrait --queries "farmer spraying crops | rice field agriculture | green paddy field" --limit 4
+  ```
+- **Historical:**
+  ```bash
+  node ~/.agents/skills/search-assets/scripts/search-historical-assets.mjs --search "Albert Einstein 1921" --limit 4
+  ```
+- **Web (9Router):** add `--deep` to extract embedded images from top result pages when search results lack direct image URLs:
+  ```bash
+  node ~/.agents/skills/search-assets/scripts/search-web-assets.mjs --search "iPhone 16 Pro official press image" --deep --limit 6
+  ```
+
+### Step 2: Visual preview inspection
+Batch-download lightweight previews (`--preview-dir`) or a single thumbnail (`--preview`) to inspect candidates with Vision before downloading full assets:
 ```bash
-node "$HOME/.agents/skills/search-assets/scripts/setup.mjs"
+node ~/.agents/skills/search-assets/scripts/search-stock-assets.mjs \
+  --type photo --queries "farmer spraying crops | rice field" --preview-dir "./temp/previews" --limit 4
 ```
+Verify three criteria: **script relevance**, **center framing** (9:16 crop will not cut off the subject), and **visual style consistency**. If none match, broaden `--queries` or switch to `web`.
 
-Cấu hình API Keys toàn cục tại `$HOME/.agents/.env` (chỉ cần làm 1 lần cho mọi project):
-```env
-PEXELS_API_KEY=your_key
-PIXABAY_API_KEY=your_key
-UNSPLASH_ACCESS_KEY=your_key
-```
-*(Wikimedia Commons là kho lưu trữ công cộng, hoạt động 100% miễn phí mà không cần bất kỳ API key nào).*
+### Step 3: Download & preprocess
+- **Stock photo:** `--id <id> --dest "./assets/hero.jpg"` (or `--slug <slug> --name <name>` to save into `public/<slug>/` with `<name>_blur.jpg`).
+- **Stock video:** `--type video --id <id> --duration 8 --dest "./assets/bg.mp4"` (trims duration, mutes audio, crops to 1080x1920).
+- **Web / Historical:** `--download "<url>" --dest "./assets/item.jpg"` (or `--slug <slug> --name <name>`).
 
----
+Run `node ~/.agents/skills/search-assets/scripts/search-assets.mjs --help` for the full CLI reference.
 
-## 2. Quy trình Thẩm định 3 Bước (Semantic Vetting Protocol)
-
-Để tránh lấy nhầm ảnh rác, ảnh spam tags hoặc bị mất chủ thể khi cắt tỉa 9:16, Agent bắt buộc tuân thủ quy trình 3 bước:
-
-```
-[1. Search List] ──> [2. Visual Preview Check] ──> [3. Targeted Download]
-```
-
-### Bước 1: Tra cứu danh sách ứng viên (Search List)
-Lấy danh sách ứng viên JSON kèm metadata (kích thước, previewUrl, tác giả):
-```bash
-# Stock Media:
-node "$HOME/.agents/skills/search-assets/scripts/search-stock-assets.mjs" --type photo --query "cyberpunk city street" --limit 5
-
-# Video dọc:
-node "$HOME/.agents/skills/search-assets/scripts/search-stock-assets.mjs" --type video --orientation portrait --query "ocean waves" --limit 3
-
-# Tư liệu lịch sử:
-node "$HOME/.agents/skills/search-assets/scripts/search-historical-assets.mjs" --search "Albert Einstein 1921" --limit 4
-```
-
-### Bước 2: Thẩm định thị giác qua Preview (Visual Inspection)
-Trước khi tải file gốc nặng hàng chục MB, tải nhanh ảnh thu nhỏ (`--preview`, chỉ ~20-40KB) để Agent kiểm tra trực tiếp bằng Vision:
-```bash
-# Tải nhanh preview kiểm tra:
-node "$HOME/.agents/skills/search-assets/scripts/search-stock-assets.mjs" --type photo --id 11273144 --preview --dest "./temp/check.jpg"
-```
-**3 câu hỏi thẩm định bắt buộc:**
-1. **Nội dung thực tế:** Ảnh có đúng với ngữ cảnh kịch bản không, hay bị spam keywords?
-2. **Bố cục khung hình (Center Framing):** Chủ thể có nằm ở giữa không để khi cắt 9:16 (1080x1920) không bị mất đầu/mất người?
-3. **Thẩm mỹ (Tone & Mood):** Phong cách có đồng nhất với video không (tránh lẫn lộn ảnh 3D hoạt hình vào phóng sự tài liệu)?
-
-### Bước 3: Tải chính xác tài nguyên đã duyệt (Targeted Download)
-Khi đã chọn được asset đạt chuẩn, tải bản gốc chất lượng cao theo ID hoặc Download URL:
-```bash
-# Tải ảnh stock chuẩn vào dự án:
-node "$HOME/.agents/skills/search-assets/scripts/search-stock-assets.mjs" --type photo --id 11273144 --dest "./assets/hero.jpg"
-
-# Tải video stock, tự động cắt 8 giây, tắt âm thanh, ép chuẩn dọc 1080x1920:
-node "$HOME/.agents/skills/search-assets/scripts/search-stock-assets.mjs" --type video --id 30762707 --duration 8 --dest "./assets/bg.mp4"
-
-# Tải tư liệu lịch sử:
-node "$HOME/.agents/skills/search-assets/scripts/search-historical-assets.mjs" --download "https://upload.wikimedia.org/..." --dest "./assets/einstein.jpg"
-```
-
----
-
-## 3. Chế độ Remotion / Project Mode
-
-Khi chạy trong dự án Remotion hoặc video có cấu trúc `public/<slug>/`, dùng cờ `--slug` và `--name`:
-- **Ảnh:** Tự động lưu vào `public/<slug>/<name>.<ext>` và tạo ảnh mờ placeholder 120px `<name>_blur.jpg`.
-- **Video:** Tự động cắt chuẩn 1080x1920 và lưu vào `public/<slug>/scenes/<name>.mp4`.
-- **Tư liệu lịch sử:** Tự động lưu vào `public/<slug>/real_images/<name>.<ext>`.
-
-Ví dụ:
-```bash
-node "$HOME/.agents/skills/search-assets/scripts/search-stock-assets.mjs" --type photo --query "misty mountains" --slug my-video --name bg-mountain
-```
-
----
-
-## 4. Completion Criteria
-
-Một lượt tìm và tải tài nguyên được coi là hoàn tất thành công khi thỏa mãn toàn bộ các điều kiện sau:
-1. Command trả về mã thoát `0`.
-2. Đầu ra in JSON chứa `"status": "ready"`.
-3. File tại đường dẫn `"path"` đã tồn tại trên đĩa và có kích thước `> 0 bytes`.
-4. Nếu tải ảnh trong Project Mode (`--slug`), file blur thumbnail tương ứng cũng phải được tạo thành công.
+## 3. Completion Criteria
+1. Command exits `0` and prints JSON with `"status": "ready"`.
+2. Output file at `"path"` exists on disk and is `> 0 bytes` (plus `_blur.jpg` when using `--slug` for photos).

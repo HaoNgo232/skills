@@ -345,21 +345,25 @@ async function main() {
     }
   }
 
-  if (!opts.query) {
+  if (!opts.query && !opts.queries) {
     console.log(`Usage:
   node scripts/search-stock-assets.mjs --type <photo|video> --query "<keywords>" [options]
 
 Core Options:
+  --query "<q>"         Keywords to search (supports "q1 | q2 | q3" fallbacks)
+  --queries "<q1 | q2>" Alternative/fallback queries (deduplicated, ordered)
   --dest <path>         Exact output file path or directory
   --slug <slug>         Remotion slug directory (saves into public/<slug>/ or <slug>/)
   --name <name>         Output file base name (without extension)
   --preview             Download lightweight thumbnail (~30KB) for fast agent vision inspection
+  --preview-dir <dir>   Batch-download top candidate previews into <dir> for quick visual comparison
   --photo-only          Exclude illustrations/vectors at the API level (Pixabay)
   --min-width <px>      Filter out candidates narrower than threshold
   --min-height <px>     Filter out candidates shorter than threshold
   --duration <sec>      Trim duration for video in seconds (default: 5)
   --provider <name>     pexels | unsplash | pixabay | wikimedia | auto (default: auto)
   --orientation <dir>   portrait | landscape | all
+  --strict-orientation  Drop candidates that do not match --orientation
   --limit <num>         Number of candidates to fetch (default: 5)
   --no-blur             Skip generating blur thumbnail
   --id <asset-id>       Select specific candidate by provider ID
@@ -368,41 +372,51 @@ Core Options:
     process.exit(1);
   }
 
-  console.log(`[StockAssets] Searching for ${opts.type}s with query: "${opts.query}" (provider: ${opts.provider})`);
+  const queryList = (opts.queries || opts.query)
+    .split('|')
+    .map((q) => q.trim())
+    .filter(Boolean);
 
+  console.log(`[StockAssets] Searching for ${opts.type}s with ${queryList.length} query(s): ${queryList.map((q) => `"${q}"`).join(' -> ')} (provider: ${opts.provider})`);
+
+  const seenKeys = new Set();
   let candidates = [];
 
-  if (opts.type === 'photo') {
-    if (opts.provider === 'pexels' || opts.provider === 'auto') {
-      const pexelsPhotos = await fetchPexelsPhotos(opts.query, opts.orientation, opts.limit);
-      candidates.push(...pexelsPhotos);
+  for (const q of queryList) {
+    const batch = [];
+    if (opts.type === 'photo') {
+      if (opts.provider === 'pexels' || opts.provider === 'auto') {
+        batch.push(...(await fetchPexelsPhotos(q, opts.orientation, opts.limit)));
+      }
+      if (opts.provider === 'unsplash' || opts.provider === 'auto') {
+        batch.push(...(await fetchUnsplashPhotos(q, opts.orientation, opts.limit)));
+      }
+      if (opts.provider === 'pixabay' || opts.provider === 'auto') {
+        batch.push(...(await fetchPixabayPhotos(q, opts.photoOnly, opts.limit)));
+      }
+      if (opts.provider === 'wikimedia' || (opts.provider === 'auto' && batch.length === 0)) {
+        batch.push(...(await fetchWikimediaPhotos(q, opts.limit)));
+      }
+    } else {
+      if (opts.provider === 'pexels' || opts.provider === 'auto') {
+        batch.push(...(await fetchPexelsVideos(q, opts.orientation, opts.limit)));
+      }
+      if (opts.provider === 'pixabay' || (opts.provider === 'auto' && batch.length === 0)) {
+        batch.push(...(await fetchPixabayVideos(q, opts.limit)));
+      }
     }
-    if (opts.provider === 'unsplash' || opts.provider === 'auto') {
-      const unsplashPhotos = await fetchUnsplashPhotos(opts.query, opts.orientation, opts.limit);
-      candidates.push(...unsplashPhotos);
-    }
-    if (opts.provider === 'pixabay' || opts.provider === 'auto') {
-      const pixabayPhotos = await fetchPixabayPhotos(opts.query, opts.photoOnly, opts.limit);
-      candidates.push(...pixabayPhotos);
-    }
-    if (opts.provider === 'wikimedia' || (opts.provider === 'auto' && candidates.length === 0)) {
-      const wikiPhotos = await fetchWikimediaPhotos(opts.query, opts.limit);
-      candidates.push(...wikiPhotos);
-    }
-  } else {
-    // Video
-    if (opts.provider === 'pexels' || opts.provider === 'auto') {
-      const pexelsVideos = await fetchPexelsVideos(opts.query, opts.orientation, opts.limit);
-      candidates.push(...pexelsVideos);
-    }
-    if (opts.provider === 'pixabay' || (opts.provider === 'auto' && candidates.length === 0)) {
-      const pixabayVideos = await fetchPixabayVideos(opts.query, opts.limit);
-      candidates.push(...pixabayVideos);
+
+    for (const item of batch) {
+      const key = `${item.provider}:${item.id || item.downloadUrl}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        candidates.push({ ...item, matchedQuery: q });
+      }
     }
   }
 
   if (candidates.length === 0) {
-    console.warn(`[StockAssets] No ${opts.type}s found matching query: "${opts.query}".`);
+    console.warn(`[StockAssets] No ${opts.type}s found matching query: "${queryList.join(' | ')}".`);
     if (!PEXELS_KEY && !PIXABAY_KEY && !UNSPLASH_KEY) {
       console.warn(`[StockAssets] Note: Commercial API keys not set. Configure ~/.agents/.env for full stock access.`);
     }
@@ -412,6 +426,43 @@ Core Options:
   // Filter candidates mathematically by resolution if requested
   if (opts.minWidth > 0 || opts.minHeight > 0) {
     candidates = filterAssetsByResolution(candidates, opts.minWidth, opts.minHeight);
+  }
+
+  // Enforce or prioritize true orientation
+  if (opts.orientation === 'portrait' || opts.orientation === 'landscape') {
+    const matchesOrientation = (c) => {
+      if (!c.width || !c.height) return true;
+      return opts.orientation === 'portrait' ? c.height >= c.width : c.width >= c.height;
+    };
+    if (opts.strictOrientation) {
+      candidates = candidates.filter(matchesOrientation);
+    } else {
+      candidates.sort((a, b) => Number(matchesOrientation(b)) - Number(matchesOrientation(a)));
+    }
+  }
+
+  if (opts.previewDir) {
+    const previewRoot = path.resolve(process.cwd(), opts.previewDir);
+    fs.mkdirSync(previewRoot, { recursive: true });
+    const top = candidates.slice(0, opts.limit);
+    const saved = [];
+    for (let i = 0; i < top.length; i++) {
+      const item = top[i];
+      const previewUrl = item.previewUrl || item.downloadUrl;
+      if (!previewUrl) continue;
+      const extMatch = previewUrl.match(/\.(png|jpg|jpeg|webp)/i);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+      const safeId = String(item.id || i + 1).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 32);
+      const outFile = path.join(previewRoot, `${String(i + 1).padStart(2, '0')}_${item.provider}_${safeId}.${ext}`);
+      try {
+        await downloadFile(previewUrl, outFile);
+        saved.push({ index: i + 1, provider: item.provider, id: item.id, matchedQuery: item.matchedQuery, width: item.width, height: item.height, previewPath: outFile });
+      } catch (e) {
+        console.warn(`[StockAssets] Preview download failed for ${item.provider}:${item.id}: ${e.message}`);
+      }
+    }
+    console.log(JSON.stringify({ status: 'ready', type: 'preview-batch', count: saved.length, previews: saved }, null, 2));
+    return;
   }
 
   const selected = selectBestAsset(candidates, opts.provider, opts.id, opts.minWidth, opts.minHeight);

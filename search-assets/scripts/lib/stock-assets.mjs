@@ -15,6 +15,8 @@ export function parseAssetCliArgs(args) {
         options.type = val;
       } else if (key === 'query') {
         options.query = val;
+      } else if (key === 'queries') {
+        options.queries = val;
       } else if (key === 'slug') {
         options.slug = val;
       } else if (key === 'name') {
@@ -43,6 +45,10 @@ export function parseAssetCliArgs(args) {
         options.noBlur = true;
       } else if (key === 'preview') {
         options.preview = true;
+      } else if (key === 'preview-dir') {
+        options.previewDir = val;
+      } else if (key === 'strict-orientation') {
+        options.strictOrientation = true;
       } else if (key === 'photo-only') {
         options.photoOnly = true;
       } else if (key === 'min-width') {
@@ -56,12 +62,14 @@ export function parseAssetCliArgs(args) {
   return {
     type: options.type || 'photo',
     query: options.query || '',
+    queries: options.queries || '',
     slug: options.slug,
     name: options.name,
     dest: options.dest,
     outDir: options.outDir,
     provider: options.provider || 'auto',
     orientation: options.orientation || (options.type === 'video' ? 'portrait' : 'all'),
+    strictOrientation: Boolean(options.strictOrientation),
     duration: options.duration || 5,
     limit: options.limit || 5,
     id: options.id,
@@ -70,6 +78,7 @@ export function parseAssetCliArgs(args) {
     env: options.env,
     noBlur: Boolean(options.noBlur),
     preview: Boolean(options.preview),
+    previewDir: options.previewDir,
     photoOnly: Boolean(options.photoOnly),
     minWidth: Number(options.minWidth) || 0,
     minHeight: Number(options.minHeight) || 0,

@@ -13,15 +13,19 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 
-const HELP = `search-assets — Global Media Asset Search & Downloader (Stock & Historical)
+const HELP = `search-assets — Global Media Asset Search & Downloader (Stock, Historical & Web)
 
 Usage:
   # Stock search & download (Pexels, Pixabay, Unsplash, Wikimedia):
-  search-assets stock --type <photo|video> --query "<text>" [options]
+  search-assets stock --type <photo|video> --query "<q1 | q2 | q3>" [options]
 
   # Historical / Public Domain search & download (Wikimedia Commons):
   search-assets historical --search "<query>"
   search-assets historical --auto "<query>" --dest "<path>"
+
+  # Web / Product / News image search via 9Router (/v1/search & /v1/web/fetch):
+  search-assets web --search "<query>" [--deep] [--preview-dir <dir>]
+  search-assets web --download "<image-url>" --dest "<path>"
 
   # Setup & Diagnostic:
   search-assets setup [--sync-from <path-to-.env>]
@@ -29,7 +33,8 @@ Usage:
 
 Options:
   --type <photo|video>  Asset type for stock search (default: photo)
-  --query <text>        Keywords to search
+  --query, --queries    Keywords or pipe-separated fallbacks ("q1 | q2 | q3")
+  --preview-dir <dir>   Batch-download top candidate previews for quick inspection
   --dest, --out <path>  Destination file or folder
   --slug <slug>         Remotion project slug
   --name <name>         Output file base name
@@ -55,6 +60,9 @@ if (firstArg === 'stock') {
   forwardArgs = args.slice(1);
 } else if (firstArg === 'historical') {
   targetScript = path.join(__dirname, 'search-historical-assets.mjs');
+  forwardArgs = args.slice(1);
+} else if (firstArg === 'web') {
+  targetScript = path.join(__dirname, 'search-web-assets.mjs');
   forwardArgs = args.slice(1);
 } else if (firstArg === 'setup' || firstArg === 'doctor') {
   targetScript = path.join(__dirname, 'setup.mjs');

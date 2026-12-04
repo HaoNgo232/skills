@@ -69,7 +69,7 @@ npx skills add HaoNgo232/skills --skill read-documents
 ```
 
 ### [search-assets](./search-assets/SKILL.md)
-Searches and downloads copyright-free stock photos and 9:16 videos (Pexels, Pixabay, Unsplash, Wikimedia Commons) and authentic historical archive images with standalone multi-tier env loading and automated media preprocessing.
+Search, visually vet via preview, and download stock photos/videos (Pexels, Pixabay, Unsplash), historical/public-domain media (Wikimedia), or real-world product/news images via 9Router Web Search, with 9:16 crop and blur thumbnail preprocessing.
 
 ```bash
 npx skills add HaoNgo232/skills --skill search-assets
