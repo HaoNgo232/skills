@@ -13,18 +13,22 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 
-const HELP = `search-assets — Global Media Asset Search & Downloader (Stock, Historical & Web)
+const HELP = `search-assets — Global Media Asset Search & Downloader (Stock, Bio, Historical & Web)
 
 Usage:
   # Stock search & download (Pexels, Pixabay, Unsplash, Wikimedia):
   search-assets stock --type <photo|video> --query "<q1 | q2 | q3>" [options]
+
+  # Biological / Agricultural field specimens (iNaturalist & GBIF, no API key):
+  search-assets bio --taxon "<scientific name>" [--context "<crop/habitat>"] [--preview-dir <dir>]
+  search-assets bio --download "<image-url>" --dest "<path>"
 
   # Historical / Public Domain search & download (Wikimedia Commons):
   search-assets historical --search "<query>"
   search-assets historical --auto "<query>" --dest "<path>"
 
   # Web / Product / News image search via 9Router (/v1/search & /v1/web/fetch):
-  search-assets web --search "<query>" [--deep] [--preview-dir <dir>]
+  search-assets web --search "<query>" [--deep] [--min-width 800] [--preview-dir <dir>]
   search-assets web --download "<image-url>" --dest "<path>"
 
   # Setup & Diagnostic:
@@ -57,6 +61,9 @@ let forwardArgs = args;
 
 if (firstArg === 'stock') {
   targetScript = path.join(__dirname, 'search-stock-assets.mjs');
+  forwardArgs = args.slice(1);
+} else if (firstArg === 'bio') {
+  targetScript = path.join(__dirname, 'search-bio-assets.mjs');
   forwardArgs = args.slice(1);
 } else if (firstArg === 'historical') {
   targetScript = path.join(__dirname, 'search-historical-assets.mjs');

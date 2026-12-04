@@ -70,11 +70,32 @@ function extractImageUrlsFromText(text) {
   return urls;
 }
 
+function isLikelyJunkImageUrl(url) {
+  return /(?:_tn\.|thumbnail|\/thumb\/|favicon|icon|logo|avatar|badge|sprite|emoji|\/s\d{2,3}\/|w\d{2,3}-h\d{2,3}|1x1|pixel|phone-ring|blank\.|spacer\.|\.svg(?:\?|$)|\.gif(?:\?|$))/i.test(
+    url,
+  );
+}
+
+function probeImageSize(filePath) {
+  try {
+    const out = execFileSync(
+      'ffprobe',
+      ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', filePath],
+      { stdio: 'pipe' },
+    ).toString();
+    const parsed = JSON.parse(out);
+    const s = parsed.streams?.[0];
+    return s ? { width: Number(s.width) || 0, height: Number(s.height) || 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
 async function searchWebImages(query, limit = 8, searchModelOverride = null, fetchModelOverride = null, deep = false) {
   const available = await discoverWebModels();
   const searchModel =
     searchModelOverride ||
-    pickPreferred(available.search, ['tavily/search', 'serper/search', 'brave/search', 'exa/search']) ||
+    pickPreferred(available.search, ['serper/search', 'brave/search', 'tavily/search', 'exa/search']) ||
     'tavily/search';
 
   const providerArg = searchModel.replace(/\/search$/, '');
@@ -96,6 +117,7 @@ async function searchWebImages(query, limit = 8, searchModelOverride = null, fet
 
   const pushCandidate = (imageUrl, meta) => {
     if (!imageUrl || typeof imageUrl !== 'string' || !imageUrl.startsWith('http')) return;
+    if (isLikelyJunkImageUrl(imageUrl)) return;
     if (seen.has(imageUrl)) return;
     seen.add(imageUrl);
     candidates.push({
@@ -215,10 +237,11 @@ async function main() {
 
 Options:
   --search, --query <text>  Web query (product, event, UI, local landmark)
-  --model <id>              9Router webSearch model (auto-discovers from /v1/models/web if omitted)
-  --fetch-model <id>        9Router webFetch model for --deep extraction
-  --deep                    Fetch top result pages to extract embedded image URLs
-  --limit <num>             Max image candidates (default: 6)
+  --model, --search-model <id>  9Router webSearch model (auto-discovers from /v1/models/web)
+  --fetch-model <id>            9Router webFetch model for --deep extraction
+  --deep                        Fetch top result pages to extract embedded image URLs
+  --min-width <px>              Minimum width in --preview-dir (default: 800, 0 to disable)
+  --limit <num>                 Max image candidates (default: 6)
   --preview-dir <dir>       Batch-download candidate images into <dir> for visual inspection
   --download <url>          Download chosen image URL
   --dest, --out <path>      Destination path
@@ -249,10 +272,17 @@ Options:
 
   const query = opts.search || opts.query;
   const limit = Number(opts.limit) || 6;
+  const minWidth = opts['min-width'] !== undefined ? Number(opts['min-width']) : 800;
+  const modelOverride =
+    typeof opts.model === 'string'
+      ? opts.model
+      : typeof opts['search-model'] === 'string'
+        ? opts['search-model']
+        : null;
   const candidates = await searchWebImages(
     query,
     limit,
-    typeof opts.model === 'string' ? opts.model : null,
+    modelOverride,
     typeof opts['fetch-model'] === 'string' ? opts['fetch-model'] : null,
     Boolean(opts.deep),
   );
@@ -268,7 +298,19 @@ Options:
       const outFile = path.join(previewRoot, `${String(i + 1).padStart(2, '0')}_web.${ext}`);
       try {
         await downloadImage(c.imageUrl, outFile);
-        saved.push({ index: i + 1, imageUrl: c.imageUrl, sourceUrl: c.sourceUrl, title: c.title, previewPath: outFile });
+        const dims = probeImageSize(outFile);
+        if (minWidth > 0 && dims && dims.width > 0 && dims.width < minWidth) {
+          fs.unlinkSync(outFile);
+          continue;
+        }
+        saved.push({
+          index: saved.length + 1,
+          imageUrl: c.imageUrl,
+          sourceUrl: c.sourceUrl,
+          title: c.title,
+          ...dims,
+          previewPath: outFile,
+        });
       } catch (e) {
         // Skip broken/hotlink-blocked preview
       }
