@@ -103,6 +103,13 @@ Designs, sets up, and evolves self-verifying software engineering environments a
 npx skills add HaoNgo232/skills --skill verification-harness
 ```
 
+### [teammate](./teammate/SKILL.md)
+Launch the full 8-route, 70-persona multi-agent Teammate orchestration system for Claude Code (or dispatch a single persona directly), with lazy-loaded personas, parent-managed succession, and adversarial verification gates.
+
+```bash
+npx skills add HaoNgo232/skills --skill teammate
+```
+
 ### [vieneu-tts](./vieneu-tts/SKILL.md)
 Offline Vietnamese text-to-speech (TTS) and instant voice cloning using VieNeu-TTS v3 Turbo via Docker, with standard OpenAI-compatible HTTP endpoint.
 
