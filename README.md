@@ -26,6 +26,13 @@ Splits the working tree into logical conventional commits, one concern each, wit
 npx skills add HaoNgo232/skills --skill commit
 ```
 
+### [content-rule](./content-rule/SKILL.md)
+Vietnamese short-form video writing rules: viewer psychology for scrolling, hooks, and retention on TikTok, Reels, Shorts. Applied implicitly, never as a checklist.
+
+```bash
+npx skills add HaoNgo232/skills --skill content-rule
+```
+
 ### [design-preview](./design-preview/SKILL.md)
 Publishes HTML designs to a phone-friendly review link on GitHub Pages: checks gh auth, reuses the existing preview repo for the project, and gives each review round its own folder so old versions stay intact.
 
