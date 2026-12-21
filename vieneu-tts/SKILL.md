@@ -36,26 +36,36 @@ python ~/.agents/skills/vieneu-tts/scripts/doctor.py --setup
 
 ## 2. Service Lifecycle Management
 
-VieNeu-TTS runs inside the Docker container `vieneu-tts-api-cpu`. Manage its lifecycle using either the provided Python script or standard Docker commands:
+VieNeu-TTS runs inside the Docker container `vieneu-tts-api-cpu` in **on-demand mode** (Docker Desktop does not auto-start).
+
+- `tts.py` and `clone_voice.py` automatically start Docker Desktop + the container if the API is offline, then wait for `GET /health` to return 200.
+- A scheduled task (`VieNeu Idle Stop`) stops the container, Docker Desktop and WSL2 after **10 minutes without active requests**, returning RAM to Windows. `manage.py stop` does the same immediately.
+- Resource limits: container max **3 GB RAM** (1 GB swap headroom) and **10 CPUs**; WSL2 VM capped at **4 GB RAM** via `~/.wslconfig`.
+- For direct HTTP calls (`curl`, project scripts) when the service is offline, run `manage.py start` (or `vieneu-start.bat`) first.
 
 ### Using Helper CLI
 ```bash
 # Check status
 python ~/.agents/skills/vieneu-tts/scripts/manage.py status
 
-# Start service (if stopped)
+# Start Docker Desktop + container on demand (waits until API is healthy)
 python ~/.agents/skills/vieneu-tts/scripts/manage.py start
 
-# Stop service (releases ~1.5 GB host RAM when idle)
+# Stop container + Docker Desktop + WSL2 to free RAM
 python ~/.agents/skills/vieneu-tts/scripts/manage.py stop
 
-# List all available voices
+# Stop only the container, keep Docker Desktop running
+python ~/.agents/skills/vieneu-tts/scripts/manage.py stop --container-only
+
+# List all available voices (auto-starts if needed)
 python ~/.agents/skills/vieneu-tts/scripts/manage.py voices
 ```
 
+Manual wrappers: `vieneu-start.bat` and `vieneu-stop.bat` in the same `scripts/` folder.
+
 ### Using Native Docker Commands
 ```bash
-# Start container
+# Start container (Docker Desktop must already be running)
 docker start vieneu-tts-api-cpu
 
 # Stop container
@@ -66,7 +76,7 @@ docker inspect -f '{{.State.Health.Status}}' vieneu-tts-api-cpu
 ```
 
 > [!NOTE]
-> When the service is first started after host reboot, loading the ONNX graphs and warming up takes ~10–15 seconds. Once initialized, the healthcheck responds with `200 OK`.
+> When the service is first started after host reboot, starting Docker Desktop takes ~20–40 s, then loading the ONNX graphs and warming up takes ~10–15 s. Once initialized, the healthcheck responds with `200 OK`. Budget ~60 s for the first request after idle; let the client timeout accommodate auto-start.
 
 ---
 

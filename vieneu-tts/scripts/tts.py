@@ -34,11 +34,22 @@ def synthesize(
     srt: bool = False,
 ) -> None:
     if not check_service():
-        sys.stderr.write(
-            "ERROR: VieNeu-TTS service is not reachable at http://localhost:8000.\n"
-            "Run 'docker start vieneu-tts-api-cpu' to start the service container.\n"
-        )
-        sys.exit(1)
+        try:
+            from manage import ensure_service
+            if not ensure_service(verbose=True):
+                raise RuntimeError("service did not become healthy")
+        except Exception as e:
+            sys.stderr.write(
+                "ERROR: VieNeu-TTS service is not reachable at http://localhost:8000.\n"
+                f"Auto-start failed: {e}\n"
+                "Run 'python ~/.agents/skills/vieneu-tts/scripts/manage.py start' manually.\n"
+            )
+            sys.exit(1)
+        if not check_service():
+            sys.stderr.write(
+                "ERROR: VieNeu-TTS auto-start finished but the API is not healthy.\n"
+            )
+            sys.exit(1)
 
     payload = {
         "model": "vieneu-v3-turbo",

@@ -12,12 +12,30 @@ import urllib.request
 import uuid
 
 DEFAULT_VOICES_URL = os.environ.get("VIENEU_VOICES_URL", "http://localhost:8000/v1/voices")
+HEALTH_URL = os.environ.get("VIENEU_HEALTH_URL", "http://localhost:8000/health")
+
+
+def check_service() -> bool:
+    try:
+        with urllib.request.urlopen(HEALTH_URL, timeout=3) as res:
+            return res.status == 200
+    except Exception:
+        return False
 
 
 def enroll_voice(name: str, file_path: str, description: str = "", api_url: str = DEFAULT_VOICES_URL) -> None:
     if not os.path.isfile(file_path):
         sys.stderr.write(f"Error: Audio file not found at {file_path}\n")
         sys.exit(1)
+
+    if not check_service():
+        try:
+            from manage import ensure_service
+            if not ensure_service(verbose=True):
+                raise RuntimeError("service did not become healthy")
+        except Exception as e:
+            sys.stderr.write(f"VieNeu-TTS auto-start failed: {e}\n")
+            sys.exit(1)
 
     with open(file_path, "rb") as f:
         file_bytes = f.read()
