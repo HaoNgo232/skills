@@ -40,6 +40,7 @@ VieNeu-TTS runs inside the Docker container `vieneu-tts-api-cpu` in **on-demand 
 
 - `tts.py` and `clone_voice.py` automatically start Docker Desktop + the container if the API is offline, then wait for `GET /health` to return 200.
 - A scheduled task (`VieNeu Idle Stop`) stops the container, Docker Desktop and WSL2 after **10 minutes without active requests**, returning RAM to Windows. `manage.py stop` does the same immediately.
+  - The task runs every 5 minutes through `wscript.exe //B //Nologo "<skill>/scripts/vieneu-idle-hidden.vbs"` (`WScript.Shell.Run ..., 0, True`), which keeps the window hidden. Do not use `powershell.exe -WindowStyle Hidden` directly in the task: with Windows Terminal as the default terminal, it flashes a terminal window on every run.
 - Resource limits: container max **3 GB RAM** (1 GB swap headroom) and **10 CPUs**; WSL2 VM capped at **4 GB RAM** via `~/.wslconfig`.
 - For direct HTTP calls (`curl`, project scripts) when the service is offline, run `manage.py start` (or `vieneu-start.bat`) first.
 
