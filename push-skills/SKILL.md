@@ -62,10 +62,10 @@ If the user declines, delete `$tmp` and stop; local skills, the remote repo, and
 1. Write the confirmed draft to local: replace `$HOME/.agents/skills/<name>` with `$tmp/repo/<name>`.
 2. Commit in the temp clone with one commit per skill: `feat(<name>): add skill` for a new skill, `chore(<name>): update from session` for an update. If multiple skills were selected, make one commit per skill in the same clone, then push once.
 3. Push: `git -C "$tmp/repo" push origin HEAD:master`. If rejected as non-fast-forward, `git -C "$tmp/repo" pull --rebase origin master` and push once more.
-4. Sync global agents with symlinks, only this skill:
+4. Sync global agents with symlinks, only this skill (omit `--agent` so the CLI targets only agents detected on this machine):
 
    ```bash
-   npx skills add HaoNgo232/skills --skill <name> --global --agent '*' --yes
+   npx skills add HaoNgo232/skills --skill <name> --global --yes
    ```
 
 5. Verify: `npx skills ls -g --json` shows `<name>` with the expected agents, and `git ls-remote origin refs/heads/master` matches the pushed commit SHA. Delete `$tmp` and report the commit SHA, changed files, and sync result.
@@ -74,4 +74,4 @@ If the push fails, stop and report. If push succeeds but sync fails or the audit
 
 ## Done
 
-`origin/master` contains the confirmed `<name>/` and matching `README.md`, the local skill matches the draft, every available agent has the skill synced, and the report names the commit SHA and sync outcome.
+`origin/master` contains the confirmed `<name>/` and matching `README.md`, the local skill matches the draft, every detected local coding agent has the skill synced, and the report names the commit SHA and sync outcome.
