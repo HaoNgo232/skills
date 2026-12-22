@@ -68,6 +68,13 @@ Portable multitask coordination doctrine: pushes substantial work to background 
 npx skills add HaoNgo232/skills --skill multitask-orchestrator
 ```
 
+### [push-skills](./push-skills/SKILL.md)
+Turns reusable experience from the current session into a skill, pushes it to this repo, updates the README, and syncs it to all local coding agents.
+
+```bash
+npx skills add HaoNgo232/skills --skill push-skills
+```
+
 ### [read-documents](./read-documents/SKILL.md)
 Reads bulky or non-plain-text files (PDF, Word, PowerPoint, Excel, EPUB, images, audio, ZIP) by converting them to Markdown with Microsoft MarkItDown before reading.
 
